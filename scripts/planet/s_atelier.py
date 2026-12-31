@@ -89,21 +89,21 @@ def atelier(p, y0, y1, x):
     p.glass(patch((WW, 0.05, 0.5), (-2 * WW, 0, 0), (0, 0, 2.67), 3.0), m)
     # Вывеска.
     a, b = -WW - 0.42, w / 2 - 0.1
-    S(bar(-w / 2 + 0.1 if False else a, b, -0.1, 0.20, 3.17, H), wood); S(bar(a - 0.05, b + 0.05, -0.1, 0.34, H, H + 0.13), wood); S(bar(a, b, 0.20, 0.215, 3.26, 3.29), gold); S(bar(a, b, 0.20, 0.215, H - 0.12, H - 0.09), gold)
-    p.live(move(words("ATELIER", 0.50, 0.05, bevel=0.006), m @ place((a + b) / 2, 0.235, 3.375, math.pi)), GOLD(), smooth_=False)
+    S(bar(-w / 2 + 0.1 if False else a, b, -0.1, 0.20, 3.17, H), wood); S(bar(a - 0.05, b + 0.05, -0.1, 0.34, H, H + 0.13), wood); S(bar(a, b, 0.20, 0.215, 3.42, 3.45), gold); S(bar(a, b, 0.20, 0.215, H - 0.07, H - 0.04), gold)
+    p.live(move(words("ATELIER", 0.46, 0.06, bevel=0.007), m @ place((a + b) / 2, 0.24, 3.50, math.pi)), GOLD(), smooth_=False)
     # Дверь справа от витрины.
     dx = (WW + 0.42 + w / 2) / 2
     S(bar(WW + 0.42, w / 2, -0.4, -0.12, 0.0, 3.17), wood); S(pane(0.86, 2.35), LIT(2.0), d=1.0, uv=None) if False else p.solid(pane(0.80, 1.75), LIT(2.2), at=m @ place(dx, -0.10, 1.05)); p.solid(frame(0.86, 2.55, 0.10, 0.12), wood, at=m @ place(dx, -0.12, 0.42))
     p.solid(bar(dx - 0.42, dx + 0.42, -0.12, -0.08, 0.42, 1.02), wood, at=m); p.live(move(tube([(0, 0, 0), (0, 0, 0.36)], 0.018, 6), m @ place(dx - 0.32, -0.02, 1.25)), G())
     S(bar(dx - 0.62, dx + 0.62, -0.1, 0.42, 0, 0.21), stone)
     # Полосатый навес.
-    n = 26
+    n, AW = 26, 2.98
     for i in range(n):
         x0, x1 = a + (b - a) * i / n, a + (b - a) * (i + 1) / n
         c = mat("aw1", "#fff6e6", 0.9) if i % 2 else mat("aw2", "#d98a98", 0.9)
-        S((np.array([(x0, 0.2, H + 0.08), (x1, 0.2, H + 0.08), (x1, 1.35, H - 0.42), (x0, 1.35, H - 0.42)]), np.array([(3, 2, 1, 0)])), c); S((np.array([(x0, 0.2, H + 0.06), (x1, 0.2, H + 0.06), (x1, 1.35, H - 0.44), (x0, 1.35, H - 0.44)]), np.array([(0, 1, 2, 3)])), c)
+        S((np.array([(x0, 0.2, AW + 0.40), (x1, 0.2, AW + 0.40), (x1, 1.15, AW), (x0, 1.15, AW)]), np.array([(3, 2, 1, 0)])), c); S((np.array([(x0, 0.2, AW + 0.38), (x1, 0.2, AW + 0.38), (x1, 1.15, AW - 0.02), (x0, 1.15, AW - 0.02)]), np.array([(0, 1, 2, 3)])), c)
         t = np.linspace(0, math.pi, 6)
-        e = np.concatenate([[(x0, 1.35, H - 0.42), (x1, 1.35, H - 0.42)], np.stack([(x0 + x1) / 2 + (x1 - x0) / 2 * np.cos(t), 0 * t + 1.36, H - 0.56 - 0.09 * np.sin(t)], 1)])
+        e = np.concatenate([[(x0, 1.15, AW), (x1, 1.15, AW)], np.stack([(x0 + x1) / 2 + (x1 - x0) / 2 * np.cos(t), 0 * t + 1.16, AW - 0.13 - 0.08 * np.sin(t)], 1)])
         S((e, np.array([(0, j + 1, j) for j in range(1, 7)] + [(0, j, j + 1) for j in range(1, 7)])), c)
     # Этажи и мансарда.
     S(bar(-w / 2, w / 2, -5, 0, H, 7.6, False), wall)
@@ -137,9 +137,11 @@ def atelier(p, y0, y1, x):
         q = (m @ np.array([xx, -0.25, 2.98, 1]))[:3]; p.lamp(*q, 34, (1, 0.80, 0.60), 0.12)
         p.solid(lathe([(0.0, 2.98), (0.07, 2.98), (0.09, 3.10), (0.09, 3.17)], 12), G(), True, 0.6, m @ place(xx, -0.25)); p.solid(lathe([(0.0, 2.975), (0.06, 2.975)][::-1], 12), LIT(8.0), at=m @ place(xx, -0.25))
     for xx in (-3.0, -1.0, 1.0, 3.0):
-        q = (m @ np.array([xx, 2.2, 2.6, 1]))[:3]; p.lamp(*q, 26, WARM, 0.4)
-    garland_line(p, (m @ np.array([-WW, -0.12, 3.05, 1]))[:3], (m @ np.array([0, -0.12, 3.05, 1]))[:3], 0.22, ("cluster1", "ivy", "cluster0", "ivy"), 0.22, 0.8)
-    garland_line(p, (m @ np.array([0, -0.12, 3.05, 1]))[:3], (m @ np.array([WW, -0.12, 3.05, 1]))[:3], 0.22, ("cluster1", "ivy", "cluster0", "ivy"), 0.22, 0.8)
+        q = (m @ np.array([xx, 2.0, 2.5, 1]))[:3]; p.lamp(*q, 24, WARM, 0.4)
+        q = (m @ np.array([xx, 0.75, 3.95, 1]))[:3]; p.lamp(*q, 5, WARM, 0.1)
+        S(tube([(xx, 0.0, 4.25), (xx, 0.5, 4.32), (xx, 0.62, 4.12)], 0.018, 6), gold, d=0.4); S(lathe([(0.10, 0), (0.05, 0.09), (0.0, 0.10)], 12), gold, True, 0.4) if False else p.solid(lathe([(0.10, 0), (0.05, 0.09), (0.0, 0.10)], 12), gold, True, 0.4, m @ place(xx, 0.64, 4.02))
+    garland_line(p, (m @ np.array([-WW, -0.12, 2.86, 1]))[:3], (m @ np.array([0, -0.12, 2.86, 1]))[:3], 0.16, ("cluster1", "ivy", "cluster0", "ivy"), 0.22, 0.8)
+    garland_line(p, (m @ np.array([0, -0.12, 2.86, 1]))[:3], (m @ np.array([WW, -0.12, 2.86, 1]))[:3], 0.16, ("cluster1", "ivy", "cluster0", "ivy"), 0.22, 0.8)
     for s in (-1, 1):
         q = (m @ np.array([s * (WW + 0.21), 0.55, 0, 1]))[:3]
         p.solid(lathe([(0.20, 0), (0.24, 0.42), (0.27, 0.44), (0.24, 0.47), (0, 0.44)], 16), MARBLE(), True, at=place(q[0], q[1], 0)); p.plant("cone", q[1], q[0], 0.85, 0, 0.42)
@@ -169,7 +171,7 @@ def build(p):
     mansion(p, 7.9, 16.4, 1, 6.9, "#f0dcb0", 7.8, 4.5, 1, 2, True)
     mansion(p, 16.9, 24.6, 1, 7.5, "#b9cbdc", 5.6, 4.5, 2, 2, True)
     cafe(p, 9.4, 6.2)
-    for y, s in ((2.2, -1), (8.8, -1), (19.4, -1), (26.8, -1), (1.0, 1), (15.6, 1), (22.0, 1), (27.8, 1)):
+    for y, s in ((2.2, -1), (8.8, -1), (19.4, -1), (26.8, -1), (1.0, 1), (8.4, 1), (20.4, 1), (27.8, 1)):
         lamppost(p, R(y) + s * 3.05, y, 3.0, 46, glow=1.1)
     # Огни и флажки над улицей.
     for k, y in enumerate((3.2, 6.8, 20.8, 24.2)):

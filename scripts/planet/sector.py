@@ -253,6 +253,12 @@ def unwrap(p, o, size):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def save_pair(pic, path, quality):
+    """Полная картинка и половинная — для телефонов послабее."""
+    pic.save(path + ".webp", quality=quality, method=6)
+    pic.resize((pic.width // 2, pic.height // 2), Image.LANCZOS).save(path + "-m.webp", quality=quality, method=6)
+
+
 def bake_place(name, draft):
     t0 = time.time()
     say = lambda *a: print(f"[{time.time() - t0:5.1f}]", *a, flush=True)
@@ -283,7 +289,7 @@ def bake_place(name, draft):
     albedo = np.concatenate([land.paint(ss[k : k + 128], xx[k : k + 128]) for k in range(0, H, 128)])
     rgb = tone(lightmap * albedo, p.mood["gain"])[::-1]
     pic = Image.fromarray((rgb * 255 + 0.5).astype(np.uint8))
-    pic.save(f"{OUT}/{name}-g.webp", quality=74, method=6)
+    save_pair(pic, f"{OUT}/{name}-g", 74)
     say("земля", W, H)
     # ——— дальняя земля ———
     s.render.bake.target = "VERTEX_COLORS"
@@ -317,7 +323,7 @@ def bake_place(name, draft):
         lum = a[..., :3].max(-1)
         rgb = tone(clean(a, (a[..., 3] > 0.5) & (lum > (0.012 if p.night < 0.5 else 0.0006))), p.mood["gain"])[::-1]
         pic = Image.fromarray((rgb * 255 + 0.5).astype(np.uint8))
-        pic.save(f"{OUT}/{name}-s.webp", quality=76, method=6)
+        save_pair(pic, f"{OUT}/{name}-s", 76)
         say("постройки", f"{(a[..., 3] > 0.5).mean():.0%} картинки занято")
         # Узор: повторы ±48 в 16 битах и номер слоя.
         w = np.concatenate([np.round((p.weave[:, :2] / 96 + 0.5) * 65535), p.weave[:, 2:]], 1).astype(int)

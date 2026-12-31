@@ -80,9 +80,9 @@ def crown(p, blobs, q, inner, light, count, size, sway=0.35, long_=1.7, seg=9, r
         n = v - mid; return n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
 
     for k, (x, y, z, r, sq) in enumerate(blobs):
-        g = ball(x, y, z, r * 0.94, r * 0.94, r * sq * 0.94, seg, rows, 0.22, 2.4, k * 1.7)
+        g = ball(x, y, z, r * 0.87, r * 0.87, r * sq * 0.87, seg, rows, 0.22, 2.4, k * 1.7)
         n = vnormals(g[0], tris(g[1])); n = n * 0.6 + round_(g[0]) * 0.5; n /= np.linalg.norm(n, axis=1, keepdims=True)
-        p.add(g, lambda v: tone_(v, -0.14), n, sway)
+        p.add(g, lambda v: tone_(v, -0.20), n, sway)
     g, n, c = leaves(blobs, count, size, q, long_=long_)
     col = np.repeat(tone_(c, 0.0) * q.uniform(0.86, 1.18, (len(c), 1)), 4, 0)
     if spice:
@@ -396,7 +396,7 @@ def far_cluster(seed=0, colors=("#e07b93", "#fbd9d6")):
 
 def far_wisteria(a="#9a78d6", b="#e6d6ff"):
     p = Plant()
-    g = lathe([(0.0, -0.63), (0.030, -0.55), (0.042, -0.46), (0.050, -0.36), (0.068, -0.25), (0.078, -0.14), (0.085, -0.04), (0.04, 0.02)], 6, lambda t, h: 1 + 0.22 * np.sin(t * 3 + h * 34))
+    g = lathe([(0.0, -0.63), (0.030, -0.55), (0.042, -0.46), (0.050, -0.36), (0.068, -0.25), (0.078, -0.14), (0.085, -0.04), (0.04, 0.02)], 9, lambda t, h: 1 + 0.26 * np.sin(t * 4 + h * 41))
     p.add(g, lambda v: two(a, b, 1 + v[:, 2] / 0.62 + 0.25 * np.sin(v[:, 2] * 60)), None, lambda v: -v[:, 2] / 0.62)
     return p.done()
 
@@ -425,10 +425,10 @@ MAKE = {
     "tulip": lambda: tulip(), "tulipy": lambda: tulip(1, "#e39a1c", "#ffe07a"), "poppy": lambda: poppy(), "daisy": lambda: daisy(), "corn": lambda: daisy(1, "#4f74dd", "#2c3f9c", 0.26, 0.04, 8), "pink": lambda: daisy(2, "#f59ab5", "#ffe08a", 0.2, 0.05, 7),
     "lavender": lambda: lavender(), "tuft": lambda: tuft(), "steppe": lambda: tuft(2, "#8a8a3a", "#ecd88a", 10, 0.32), "rose": lambda: bloom("rose", 1, 0, 0.12), "peony": lambda: bloom("peony", 1, 0, 0.16),
     "cluster0": lambda: cluster(0), "cluster1": lambda: cluster(1, ("#f0a3a8", "#fff0e6")), "wisteria": lambda: wisteria(), "ivy": lambda: ivy(),
-    "cherry0~": lambda: far_tree(lambda: cherry(0), 0.42, 1.5), "cherry1~": lambda: far_tree(lambda: cherry(1), 0.42, 1.5), "linden0~": lambda: far_tree(lambda: linden(0), 0.42, 1.5), "linden1~": lambda: far_tree(lambda: linden(1), 0.42, 1.5),
-    "birch0~": lambda: far_tree(lambda: birch(0), 0.42, 1.5), "birch1~": lambda: far_tree(lambda: birch(1), 0.42, 1.5), "cypress~": lambda: far_tree(lambda: cypress(0), 0.42, 1.5), "poplar~": lambda: far_tree(lambda: poplar(0), 0.42, 1.5),
+    "cherry0~": lambda: far_tree(lambda: cherry(0), 0.5, 1.45), "cherry1~": lambda: far_tree(lambda: cherry(1), 0.5, 1.45), "linden0~": lambda: far_tree(lambda: linden(0), 0.5, 1.45), "linden1~": lambda: far_tree(lambda: linden(1), 0.5, 1.45),
+    "birch0~": lambda: far_tree(lambda: birch(0), 0.5, 1.45), "birch1~": lambda: far_tree(lambda: birch(1), 0.5, 1.45), "cypress~": lambda: far_tree(lambda: cypress(0), 0.5, 1.45), "poplar~": lambda: far_tree(lambda: poplar(0), 0.5, 1.45),
     "bush~": lambda: far_tree(lambda: bush(0), 0.36, 1.6), "rosebush~": lambda: far_tree(lambda: bush(1, spice=("#f28fa5", 0.34)), 0.36, 1.6), "whitebush~": lambda: far_tree(lambda: bush(2, spice=("#fff6f2", 0.4)), 0.36, 1.6),
-    "apple~": lambda: far_tree(lambda: linden(3, spice=("#d8302a", 0.05)), 0.42, 1.5), "pomegranate~": lambda: far_tree(lambda: linden(4, "#2f5f2f", "#7fa848", ("#d13a2c", 0.06)), 0.42, 1.5),
+    "apple~": lambda: far_tree(lambda: linden(3, spice=("#d8302a", 0.05)), 0.5, 1.45), "pomegranate~": lambda: far_tree(lambda: linden(4, "#2f5f2f", "#7fa848", ("#d13a2c", 0.06)), 0.5, 1.45),
     "cluster0~": lambda: far_cluster(0), "cluster1~": lambda: far_cluster(1, ("#f0a3a8", "#fff0e6")), "wisteria~": lambda: far_wisteria(), "lavender~": lambda: far_lavender(), "ivy~": lambda: far_tree(lambda: ivy(), 0.40, 1.55, 5, 3),
     "far_green": lambda: speck("#3f6a2c", "#a3bf58"), "far_pink": lambda: speck("#d97f9e", "#ffe6ea"), "far_gold": lambda: speck("#7f8a34", "#d9cf72"), "far_fir": lambda: spike("#1f4a35", "#6f9f66"), "far_cypress": lambda: spike("#24482c", "#6f9950", 4.8, 0.55, 1),
 }

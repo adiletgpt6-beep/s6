@@ -31,9 +31,10 @@ vec3 shade(vec3 c,vec3 w){
  return c*mix(vec3(1.),vec3(.50,.55,.68),a/8.*dark*e.x*e.y);
 }`;
 
-export type Sector = { name: string; from: number; to: number; group: T.Group; pack: Pack; parts: Record<string, T.Group>; garden: Bed[] };
-/** Грядка: одна порода на куске дороги; издали — лёгкая модель, мелочь за горизонтом не рисуется. */
-type Bed = { mesh: T.InstancedMesh; near: T.BufferGeometry; far: T.BufferGeometry | null; small: boolean; tree: boolean };
+export type Sector = { name: string; from: number; to: number; group: T.Group; pack: Pack; parts: Record<string, T.Group>; beds: Bed[] };
+/** Грядка: места одной породы на участке. spots — середина и радиус каждой копии. */
+type Bed = { kind: string; n: number; mats: Float32Array; tint: Uint8Array; lit: Uint8Array; spots: Float32Array };
+type Row = { near: T.InstancedMesh; far: T.InstancedMesh | null; small: boolean; edge: number };
 const SMALL = /^(tuft|steppe|daisy|poppy|corn|pink|tulip|tulipy|rose|peony)$/, TREE = /^(cherry|linden|birch|cypress|poplar|apple|pomegranate|fir)/;
 type Kind = { n: number; lo: number[]; size: number[]; top: number; p: Plane; k: Plane; q: Plane; y: Plane; x: Plane; t: Plane; v: Plane };
 
@@ -64,6 +65,44 @@ export async function planet(o: { base: string; half: boolean; plenty: number; s
   const leaf = live({ copies: true, both: true, keep: true, sway: "float k_=c.a;vec3 o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;float t=time*1.5+dot(o,vec3(.7,.3,.9));p.x+=k_*(.045*sin(t+p.y*1.4)+.018*sin(t*3.7+p.z*9.+p.y*5.));p.z+=k_*(.04*cos(t*.83+p.y*1.2)+.018*sin(t*4.3+p.x*9.));" });
   const group = new T.Group(), sectors: Sector[] = [], palette = { value: ["#d99aa0", "#a9b98f", "#3f5f8f", "#17573f", "#e8cfa6"].map(hue) }, pane = glass();
 
+  // Общие сетки растений: каждый кадр в них попадает только то, что видно, — вблизи подробное, вдали простое.
+  const garden = (() => {
+    const rows = new Map<string, Row>(), need = new Map<string, number>(), view = new T.Matrix4(), frustum = new T.Frustum(), ball = new T.Sphere(), was = new T.Matrix4();
+    let stale = true, count = 0;
+    const sheet = (kind: string, n: number) => {
+      const g = model(kind).clone(); g.setAttribute("tint", new T.InstancedBufferAttribute(new Uint8Array(n * 4), 4, true).setUsage(T.DynamicDrawUsage)); g.setAttribute("lit", new T.InstancedBufferAttribute(new Uint8Array(n * 4), 4, true).setUsage(T.DynamicDrawUsage));
+      const m = new T.InstancedMesh(g, leaf, n); m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; group.add(m); return m;
+    };
+    const free = (m: T.InstancedMesh | null) => { if (m) { group.remove(m); m.geometry.dispose(); m.dispose(); } };
+    return {
+      grow(kind: string, n: number) { need.set(kind, (need.get(kind) ?? 0) + n); stale = true; },
+      shrink(kind: string, n: number) { need.set(kind, (need.get(kind) ?? 0) - n); stale = true; },
+      /** detail — во сколько раз дальше видно подробные модели; horizon — где мелочь уже за изгибом планеты. */
+      sow(cam: T.PerspectiveCamera, detail: number, horizon: number) {
+        cam.updateMatrixWorld(); view.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+        if (!stale) { let move = 0; for (let i = 0; i < 16; i++) move = Math.max(move, Math.abs(view.elements[i] - was.elements[i])); if (move < 0.02) return; }
+        stale = false; was.copy(view); frustum.setFromProjectionMatrix(view); const e = cam.getWorldPosition(new T.Vector3());
+        for (const [kind, n] of need) {
+          let r = rows.get(kind);
+          if (!r || r.near.instanceMatrix.count < n) {
+            free(r?.near ?? null); free(r?.far ?? null); const room = Math.ceil(n * 1.25) + 4;
+            r = { near: sheet(kind, room), far: flora.book[kind + "~"] ? sheet(kind + "~", room) : null, small: SMALL.test(kind), edge: TREE.test(kind) ? 15 : 8 }; rows.set(kind, r);
+          }
+          let a = 0, b = 0;
+          for (const s of sectors) if (s.group.visible) for (const bed of s.beds) if (bed.kind === kind) for (let i = 0; i < bed.n; i++) {
+            const o4 = i * 4, x = bed.spots[o4], y = bed.spots[o4 + 1], z = bed.spots[o4 + 2], w = bed.spots[o4 + 3], d = Math.hypot(x - e.x, y - e.y, z - e.z) - w;
+            if (r.small && d > horizon) continue;
+            ball.center.set(x, y, z); ball.radius = w * 1.1 + 0.1; if (!frustum.intersectsSphere(ball)) continue;
+            const near = !r.far || d < r.edge * detail, m = near ? r.near : r.far!, to = near ? a++ : b++, g = m.geometry.attributes;
+            (m.instanceMatrix.array as Float32Array).set(bed.mats.subarray(i * 16, i * 16 + 16), to * 16); (g.tint.array as Uint8Array).set(bed.tint.subarray(o4, o4 + 4), to * 4); (g.lit.array as Uint8Array).set(bed.lit.subarray(o4, o4 + 4), to * 4);
+          }
+          count = 0; for (const [m, k] of [[r.near, a], [r.far, b]] as [T.InstancedMesh | null, number][]) if (m) { m.count = k; m.visible = k > 0; count += k; if (k) for (const q of [m.instanceMatrix, m.geometry.attributes.tint, m.geometry.attributes.lit] as T.InstancedBufferAttribute[]) { q.clearUpdateRanges(); q.addUpdateRange(0, k * q.itemSize); q.needsUpdate = true; } }
+        }
+      },
+      get count() { return count; },
+    };
+  })();
+
   function groundOf(map: T.Texture) {
     const m = new T.ShaderMaterial({
       uniforms: { ...light, ...ground, map: { value: map }, detail: { value: detail }, len: { value: 1 } },
@@ -84,7 +123,7 @@ void main(){vec3 c=texture2D(map,U).rgb;float s=U.y*len,road=smoothstep(2.34,2.1
     fragmentShader: `precision highp sampler2DArray;varying vec2 U;varying vec3 W,E;uniform sampler2D map;uniform sampler2DArray tiles;uniform vec3 palette[5];${GLSL}${HAZE}${SHADE}
 void main(){vec3 c=texture2D(map,U).rgb;float q=floor(E.z+.5);vec3 t=texture(tiles,vec3(E.xy,max(0.,q-1.))).rgb;
  // Слои до шестого — рельеф кладки, дальше — краска мозаики.
- c*=q<.5?vec3(1.):q<1.5?mix(vec3(1.),t*2.,.42):q<7.5?mix(vec3(1.),t*2.,.60):q<90.?t*1.09:palette[int(clamp(q-101.,0.,4.))]*1.06;
+ c*=q<.5?vec3(1.):q<1.5?mix(vec3(1.),t*2.,.42):q<6.5?mix(vec3(1.),t*2.,.60):q<7.5?mix(vec3(1.),t*2.,.26):q<90.?t*1.09:palette[int(clamp(q-101.,0.,4.))]*1.06;
  gl_FragColor=vec4(haze(shade(c,W),W),1.);}`,
   });
   const farOf = new T.ShaderMaterial({
@@ -135,41 +174,31 @@ void main(){
     if (pack.book.live) box.add(new T.Mesh(pack.mesh("live", { n: "n", c: "c", m: "m" }), live()));
     if (pack.book.glass) { const w = new T.Mesh(pack.mesh("glass", { n: "n" }), pane); w.renderOrder = 4; box.add(w); }
     (pack.book.water as { level: number }[]).forEach((_, i) => { const w = new T.Mesh(pack.mesh("water" + i, { w: "w", a: "f" }), waterOf()); w.renderOrder = 1; w.name = "water"; box.add(w); });
-    // Сад.
-    const garden: Bed[] = [];
-    const m4 = new T.Matrix4(), q0 = new T.Quaternion(), q1 = new T.Quaternion(), at = new T.Vector3(), size = new T.Vector3(), rot = new T.Matrix4();
+    // Сад: каждая порода хранит места, а рисуют её общие для всей планеты сетки.
+    const beds: Bed[] = [], m4 = new T.Matrix4(), q0 = new T.Quaternion(), q1 = new T.Quaternion(), at = new T.Vector3(), size = new T.Vector3(), rot = new T.Matrix4();
     for (const [kind, k] of Object.entries(pack.book.plants as Record<string, Kind>)) {
-      const share = /tuft|steppe|daisy|poppy|corn|pink|tulip|lavender/.test(kind) ? o.plenty : 1, kept = [...Array(k.n).keys()].filter((i) => ((i * 0.618) % 1) < share), p = pack.read(k.p), sc = pack.read(k.k), q = pack.read(k.q), y = pack.read(k.y), x = pack.read(k.x), t = pack.read(k.t), v = pack.read(k.v), pieces = kept.length < 5 ? 1 : 3;
-      // Сад разбит на куски вдоль дороги: то, что осталось за спиной, не рисуется.
-      for (let piece = 0; piece < pieces; piece++) {
-      const all = kept.filter((i) => Math.min(pieces - 1, Math.floor((y[i] / 65536) * pieces)) === piece), n = all.length; if (!n) continue;
-      const mesh = new T.InstancedMesh(model(kind), leaf, n), tint = new Uint8Array(n * 4), lit = new Uint8Array(n * 4);
+      const share = /tuft|steppe|daisy|poppy|corn|pink|tulip|lavender/.test(kind) ? o.plenty : 1, all = [...Array(k.n).keys()].filter((i) => (i * 0.618) % 1 < share), n = all.length; if (!n) continue;
+      const p = pack.read(k.p), sc = pack.read(k.k), q = pack.read(k.q), y = pack.read(k.y), x = pack.read(k.x), t = pack.read(k.t), v = pack.read(k.v), mats = new Float32Array(n * 16), tint = new Uint8Array(n * 4), lit = new Uint8Array(n * 4), ball = model(kind).boundingSphere!, spots = new Float32Array(n * 4);
       all.forEach((i, to) => {
         at.set((p[i * 3] / 65535) * k.size[0] + k.lo[0], (p[i * 3 + 1] / 65535) * k.size[1] + k.lo[1], (p[i * 3 + 2] / 65535) * k.size[2] + k.lo[2]);
         basis(mood.from + (y[i] / 65535) * (mood.to - mood.from), (x[i] / 65535 - 0.5) * 60, 0, rot); q0.setFromRotationMatrix(rot);
         q1.set((q[i * 4] - 128) / 127, (q[i * 4 + 2] - 128) / 127, -(q[i * 4 + 1] - 128) / 127, (q[i * 4 + 3] - 128) / 127).normalize();
-        size.setScalar((sc[i] / 255) * k.top); mesh.setMatrixAt(to, m4.compose(at, q0.multiply(q1), size));
+        size.setScalar((sc[i] / 255) * k.top); m4.compose(at, q0.multiply(q1), size).toArray(mats, to * 16);
+        at.copy(ball.center).applyMatrix4(m4).toArray(spots, to * 4); spots[to * 4 + 3] = ball.radius * size.x;
         for (let c = 0; c < 3; c++) { tint[to * 4 + c] = t[i * 3 + c]; lit[to * 4 + c] = v[i * 4 + 1 + c]; } tint[to * 4 + 3] = v[i * 4];
       });
-      const a = new T.InstancedBufferAttribute(tint, 4, true), b = new T.InstancedBufferAttribute(lit, 4, true), dress = (g: T.BufferGeometry) => { const own = g.clone(); own.setAttribute("tint", a); own.setAttribute("lit", b); return own; };
-      mesh.geometry = dress(model(kind)); mesh.computeBoundingSphere(); box.add(mesh);
-      garden.push({ mesh, near: mesh.geometry, far: flora.book[kind + "~"] ? dress(model(kind + "~")) : null, small: SMALL.test(kind), tree: TREE.test(kind) });
-      }
+      beds.push({ kind, n, mats, tint, lit, spots }); garden.grow(kind, n);
     }
     group.add(box);
-    const sector: Sector = { name, from: mood.from, to: mood.to, group: box, pack, parts, garden };
+    const sector: Sector = { name, from: mood.from, to: mood.to, group: box, pack, parts, beds };
     sectors.push(sector); return sector;
   }
-  /** Каждый кадр: что далеко — проще, чего не видно за изгибом планеты — нет. */
-  const spot = new T.Vector3();
-  function trim(eye: T.Vector3, horizon = 27, detail = 1) {
-    for (const s of sectors) if (s.group.visible) for (const b of s.garden) {
-      const ball = b.mesh.boundingSphere!, d = spot.copy(ball.center).sub(eye).length() - ball.radius * 0.55;
-      b.mesh.visible = !b.small || d < horizon;
-      if (b.far) { const g = d > (b.tree ? 17 : 9) * detail ? b.far : b.near; if (b.mesh.geometry !== g) b.mesh.geometry = g; }
-    }
-  }
   const colours = (list: string[]) => { palette.value = list.map(hue); };
-  return { group, load, sectors, model, leaf, trim, colours };
+  /** Проехали — память видеокарты освобождается. */
+  function drop(s: Sector) {
+    sectors.splice(sectors.indexOf(s), 1); group.remove(s.group); for (const b of s.beds) garden.shrink(b.kind, b.n);
+    s.group.traverse((x) => { const m = x as T.Mesh; if (!m.isMesh) return; m.geometry.dispose(); const k = m.material as T.ShaderMaterial; if (k === pane || k === farOf) return; const u = k.uniforms; (u?.map?.value as T.Texture | undefined)?.dispose(); (((u?.map?.value as T.Texture | undefined)?.image) as ImageBitmap | undefined)?.close?.(); k.dispose(); });
+  }
+  return { group, load, drop, sectors, model, leaf, sow: garden.sow, colours };
 }
 void R;
