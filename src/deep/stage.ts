@@ -53,16 +53,20 @@ export async function stage(o: Options) {
     } finally { busy.delete(name); }
   }
   let retry = 0;
+  const index = (s: number) => { const i = MOODS.findIndex((m) => s < m.to); return i < 0 ? names.length - 1 : i; };
   /** Держим участок под колёсами, два впереди и один позади. */
   function feed(s: number, now: number, keep = false) {
-    if (!world) return; const i = Math.max(0, MOODS.findIndex((m) => s < m.to)), at = i < 0 ? names.length - 1 : i, want = [at, at + 1, at + 2].filter((k) => k < names.length); if (at > 0 && s - MOODS[at].from < 20) want.push(at - 1);
+    if (!world) return; const at = index(s), want = [at, ...(at > 0 && (s - MOODS[at].from < 20 || speed < -1) ? [at - 1] : []), at + 1, at + 2].filter((k) => k < names.length);
     if (now > retry) for (const k of want) if (!busy.has(names[k]) && !world.sectors.some((q) => q.name === names[k])) { if (busy.size < 2) add(names[k]).catch(() => { retry = now + 3000; }); break; }
     if (keep) return;
     for (const q of [...world.sectors]) { const k = names.indexOf(q.name); if (k < at - 1 || k > at + 3) { lamps.get(q.name)?.geometry.dispose(); lamps.delete(q.name); world.drop(q); } }
   }
   const has = (name: string) => !!world?.sectors.some((q) => q.name === name && q.group.visible);
   /** До какой отметки дорога уже построена (считая от места s). */
-  function reach(s: number) { let i = MOODS.findIndex((m) => s < m.to); if (i < 0) i = names.length - 1; if (!has(names[i])) return -1; while (i + 1 < names.length && has(names[i + 1])) i++; return i === names.length - 1 ? 1e9 : MOODS[i].to - 21; }
+  function reach(s: number) { let i = index(s); if (!has(names[i])) return -1; while (i + 1 < names.length && has(names[i + 1])) i++; return i === names.length - 1 ? 1e9 : MOODS[i].to - 21; }
+
+  /** Откуда дорога уже построена позади: камера едет за машиной, и под ней тоже должна быть земля. */
+  function rear(s: number) { let i = index(s); while (i > 0 && has(names[i - 1])) i--; return i ? MOODS[i].from + 14 : -1e9; }
 
   const load = (async () => {
     world = await planet({ base, half: !high, plenty: high ? 1 : 0.5, signal });
@@ -128,11 +132,11 @@ export async function stage(o: Options) {
     else {
       // Дорога строится по мере загрузки; далёкий прыжок показываем сразу на новом месте. Пока нет планеты, ждём над дворцом.
       const want = cosmos ? t : Math.min(t, leg("space") + 0.1), goal = pose(want).s, far = Math.abs(want - told) > 1.6;
-      if (far && reach(goal) > 0) { told = want; was = NaN; }
+      if (far && reach(goal) > 0 && goal >= rear(goal)) { told = want; was = NaN; }
       else if (far) ahead = goal;
       else {
-        const top = reach(sNow); let to = want;
-        if (top > 0 && pose(to).s > top) { let a = told, b = to; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (pose(m).s > top) b = m; else a = m; } to = a; }
+        const top = reach(sNow), low = rear(sNow), out = (m: number) => { const q = pose(m).s; return m > told ? top > 0 && q > top : q < low; }; let to = want;
+        if (out(to)) { let a = told, b = to; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (out(m)) b = m; else a = m; } to = a; }
         told += clamp(to - told, -0.06 * dt, 0.06 * dt);
       }
       p = pose(told);
@@ -203,7 +207,7 @@ export async function stage(o: Options) {
   return {
     renderer: r, scene, cam, load, frame, resize, speak, count, tale, fire,
     /** Все нужные рядом участки уже на месте. */
-    get whole() { const i = MOODS.findIndex((m) => sNow < m.to), at = i < 0 ? names.length - 1 : i; return !busy.size && [at, at + 1, at + 2].every((k) => k >= names.length || has(names[k])); },
+    get whole() { const at = index(sNow); return !busy.size && sNow >= rear(sNow) && [at, at + 1, at + 2].every((k) => k >= names.length || has(names[k])); },
     get phase() { return phase; }, get ready() { return !!things; }, get info() { return { ...r.info.render, dpr: size.dpr, s: sNow, told, sectors: world?.sectors.map((q) => q.name) }; },
     keyhole: () => (cab ? cab.keyhole(size.w, size.h) : null),
     /** Ключ повернули: мотор, щётки, ветер, полёт. fly — камера пошла сквозь стекло, land — первый кадр рассказа. */

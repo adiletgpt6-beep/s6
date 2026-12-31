@@ -37,6 +37,7 @@ ONLY=1/4 npm run e2e   # только четверть проверок, час�
 | Участки дороги, дома, сад, вода | `planet.ts` |
 | Машина и пара | `car.ts` |
 | Имена, дата, паруса с отсчётом, шары, птицы | `props.ts`, `letters.ts` |
+| Горы Ала-Тоо | `peaks.ts` |
 | Планета из космоса и кольцо | `space.ts`, `diamond.ts` |
 | Время дня вдоль дороги | `moods.json` (его читают и сайт, и Blender) |
 
@@ -51,10 +52,13 @@ cd scripts/planet
 python make_car.py ../../public/deep/car.bin  # машина с парой, полминуты
 python make_cabin.py                            # салон
 python sector.py kg                              # один участок со светом, 5–20 минут
+python seams.py                                  # после пересчёта участков: сводит свет на стыках стран
 python make_globe.py lamps && python make_globe.py part kg && python make_globe.py join   # планета из космоса
 ```
 
 Рисованная версия: `src/road.ts` (дорога), `src/journey.ts` (рисунки и машина), `src/air.ts`, `src/opening.ts` (заставка), `scripts/art.py` (нарезка рисунков в WebP).
+
+Ссылка в мессенджере показывает `public/share.jpg`, имена, дату и место. Адрес картинки строится из `SITE_URL` в `src/config/invitation-site.ts`: в копии впишите её домен.
 
 ID шаблона в общей админке — `s6` (`src/config/invitation-site.ts`). В копии впишите ID её карточки. С пустым ID анкета работает как образец и ничего не отправляет.
 

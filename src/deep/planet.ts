@@ -96,10 +96,10 @@ export async function planet(o: { base: string; half: boolean; plenty: number; s
 
   function groundOf(map: T.Texture) {
     const m = new T.ShaderMaterial({
-      uniforms: { ...light, ...ground, map: { value: map }, detail: { value: detail }, len: { value: 1 } },
+      uniforms: { ...light, ...ground, map: { value: map }, detail: { value: detail }, len: { value: 1 }, start: { value: 0 } },
       vertexShader: `attribute vec2 t;attribute float d;varying vec2 U;varying vec3 W;varying float D;void main(){U=t;D=(d-.5)*80.;vec4 w=modelMatrix*vec4(position,1.);W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec2 U;varying vec3 W;varying float D;uniform sampler2D map,detail;uniform float len;${GLSL}${HAZE}${SHADE}
-void main(){vec3 c=texture2D(map,U).rgb;float s=U.y*len,road=smoothstep(2.34,2.16,abs(D));
+      fragmentShader: `varying vec2 U;varying vec3 W;varying float D;uniform sampler2D map,detail;uniform float len,start;${GLSL}${HAZE}${SHADE}
+void main(){vec3 c=texture2D(map,U).rgb;float s=start+U.y*len,road=smoothstep(2.34,2.16,abs(D));
  float pave=texture2D(detail,vec2(D,s)/1.9).r*2.,green=texture2D(detail,vec2(D,s)/1.25).g*2.,sand=texture2D(detail,vec2(D,s)/1.7).b*2.;
  float leafy=smoothstep(-.02,.09,c.g-max(c.r,c.b)*.985+.02);
  float k=mix(mix(sand,green,leafy),pave,road);
@@ -153,7 +153,7 @@ void main(){
     const mood = MOODS.find((m) => m.name === name)!, tail = o.half ? "-m.webp" : ".webp";
     const [pack, g, s] = await Promise.all([unpack(o.base + name + ".bin", o.signal), picture(o.base + name + "-g" + tail, o.signal), picture(o.base + name + "-s" + tail, o.signal).catch(() => null)]);
     const box = new T.Group(); box.name = name;
-    const gm = groundOf(g); gm.uniforms.len.value = mood.to - mood.from;
+    const gm = groundOf(g); gm.uniforms.len.value = mood.to - mood.from; gm.uniforms.start.value = mood.from;
     const earth = new T.Mesh(pack.mesh("ground", { t: "t", d: "d" }), gm); earth.renderOrder = 0; box.add(earth);
     for (const k of [0, 1]) if (pack.book["far" + k]) box.add(new T.Mesh(pack.mesh("far" + k, { c: "c" }), farOf));
     const parts: Record<string, T.Group> = {};
