@@ -1,5 +1,6 @@
 """Обработка кадров: рассветное небо, дымка, лучи сквозь лепестки, свечение, плёночная кривая и вспышка в конце.
-python grade.py ПАПКА ВЫХОД [кадры] — выход .mp4 (фильм), .png/.webp (один кадр) или папка с PNG."""
+python grade.py ПАПКА ВЫХОД [кадры] — выход .mp4 (фильм), .png/.webp (один кадр) или папка с PNG.
+Готовые кадры лежат в FRAMES (по умолчанию ПАПКА/graded) и второй раз не считаются; WIDTH — ширина уменьшенной копии, CRF — сжатие."""
 import json, os, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 import cv2, numpy as np, OpenEXR
@@ -102,11 +103,12 @@ def main():
         want = [n for p in sys.argv[3].split(",") for a, _, b in [p.partition("-")] for n in range(int(a), int(b or a) + 1) if n in have]
     if out.endswith((".png", ".webp", ".jpg")):
         im = (grade(src, want[0], book, "still" in src)[..., ::-1] * 255 + 0.5).astype(np.uint8); cv2.imwrite(out, im, [cv2.IMWRITE_WEBP_QUALITY, 84] if out.endswith("webp") else []); return
-    tmp = out if not out.endswith(".mp4") else out + ".frames"; os.makedirs(tmp, exist_ok=True)
+    tmp = out if not out.endswith(".mp4") else os.environ.get("FRAMES", f"{src}/graded"); os.makedirs(tmp, exist_ok=True)
     with ProcessPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
-        list(pool.map(job, [(src, n, book, f"{tmp}/{k:03d}.png") for k, n in enumerate(want)]))
+        list(pool.map(job, [(src, n, book, f"{tmp}/{n:03d}.png") for n in want if not os.path.exists(f"{tmp}/{n:03d}.png") or os.path.getmtime(f"{tmp}/{n:03d}.png") < os.path.getmtime(f"{src}/{n:03d}.exr")]))
     if out.endswith(".mp4"):
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(book["fps"]), "-i", f"{tmp}/%03d.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-profile:v", "high", "-crf", os.environ.get("CRF", "22"), "-g", "30", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv", "-movflags", "+faststart", "-an", out], check=True); print(out, os.path.getsize(out) // 1024, "КБ")
+        size = f"{os.environ['WIDTH']}:-2:flags=lanczos:" if os.environ.get("WIDTH") else ""
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(book["fps"]), "-start_number", str(want[0]), "-i", f"{tmp}/%03d.png", "-frames:v", str(len(want)), "-vf", f"scale={size}out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-profile:v", "high", "-crf", os.environ.get("CRF", "27"), "-x264-params", "aq-mode=3", "-g", "30", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv", "-movflags", "+faststart", "-an", out], check=True); print(out, os.path.getsize(out) // 1024, "КБ")
 
 
 if __name__ == "__main__":
