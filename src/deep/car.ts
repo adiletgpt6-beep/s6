@@ -5,6 +5,15 @@ import { GLSL, light } from "./mood";
 import type { Pack, Plane } from "./pack";
 
 const PLANES = { n: "n", c: "c", m: "m" };
+/** Стекло: почти невидимо спереди, ловит небо под углом. */
+export const glass = () => new T.ShaderMaterial({
+  uniforms: light, transparent: true, depthWrite: false, side: T.DoubleSide,
+  vertexShader: `attribute vec4 n;varying vec3 N,V;void main(){vec4 w=modelMatrix*vec4(position,1.);N=mat3(modelMatrix)*((n.xyz*255.-128.)/127.);V=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: `varying vec3 N,V;${GLSL}
+void main(){vec3 n=normalize(N),v=normalize(V);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-dot(n,v),3.),h=dot(r,up);vec3 c=dome(h);float s=pow(max(0.,dot(r,sun)),260.)*(1.-night);
+ float streak=smoothstep(.02,.0,abs(fract(h*2.3+r.x*.8)-.5)-.09)*.16;gl_FragColor=vec4(c+s,clamp(.05+.55*f+streak+s,0.,.9));}`,
+  });
+
 export type Car = ReturnType<typeof car>;
 export function car(pack: Pack) {
   const group = new T.Group(), body = new T.Group(), beam = { value: 0 }, going = { value: 0 }, shared = { beam_: beam, going };
@@ -15,15 +24,8 @@ export function car(pack: Pack) {
   const tyre = pack.mesh("wheel", PLANES), axles = (pack.book.wheels as number[][]).map(([x, y, z, side]) => {
     const axle = new T.Group(), spin = new T.Mesh(tyre, paint); axle.position.set(x, y, z); if (side < 0) axle.rotation.y = Math.PI; axle.add(spin); group.add(axle); return { axle, spin, side, front: z < 0 };
   });
-  // Стекло: почти невидимо спереди, ловит небо под углом.
-  const glass = new T.Mesh(pack.mesh("glass", { n: "n" }), new T.ShaderMaterial({
-    uniforms: light, transparent: true, depthWrite: false, side: T.DoubleSide,
-    vertexShader: `attribute vec4 n;varying vec3 N,V;void main(){vec4 w=modelMatrix*vec4(position,1.);N=mat3(modelMatrix)*((n.xyz*255.-128.)/127.);V=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 N,V;${GLSL}
-void main(){vec3 n=normalize(N),v=normalize(V);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-dot(n,v),3.),h=dot(r,up);vec3 c=dome(h);float s=pow(max(0.,dot(r,sun)),260.)*(1.-night);
- float streak=smoothstep(.02,.0,abs(fract(h*2.3+r.x*.8)-.5)-.09)*.16;gl_FragColor=vec4(c+s,clamp(.05+.55*f+streak+s,0.,.9));}`,
-  }));
-  glass.renderOrder = 4; body.add(glass);
+  const pane = new T.Mesh(pack.mesh("glass", { n: "n" }), glass());
+  pane.renderOrder = 4; body.add(pane);
   // Фата летит за невестой.
   const [vx, vy, vz] = pack.book.veil as number[], NU = 13, NV = 26, veilG = new T.BufferGeometry(), at: number[] = [], id: number[] = [];
   for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) at.push(i / (NU - 1) - 0.5, j / (NV - 1), 0);

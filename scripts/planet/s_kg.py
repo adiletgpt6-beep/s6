@@ -5,16 +5,6 @@ from arch import *
 RED, WHITE, BLUE, GOLDEN = "#c5283c", "#fdf6ea", "#2f6f9e", "#e0a63a"
 
 
-def horns(w, h):
-    """Узор «кочкор мүйүз» — бараньи рога: завиток из трубок в плоскости xz."""
-    out = []
-    for s in (-1, 1):
-        a = np.linspace(-math.pi / 2, math.pi * 1.35, 12)
-        r = np.linspace(0.26, 0.10, 12)
-        out.append(np.stack([s * (0.26 + r * np.cos(a)) * w, 0 * a, (0.30 + r * np.sin(a)) * h], 1))
-    return out
-
-
 def yurt(p, x, y, turn, r=1.95, trim=RED, felt="#fbf4e6"):
     z = p.z(y, x) - 0.03
     m = place(x, y, z, turn)
@@ -31,15 +21,8 @@ def yurt(p, x, y, turn, r=1.95, trim=RED, felt="#fbf4e6"):
     # Пояса с узором.
     for z0, z1, c in ((h - 0.10, h + 0.03, trim), (0.02, 0.10, trim), (h - 0.56, h - 0.53, trim), (h - 0.16, h - 0.13, GOLDEN)):
         p.solid(lathe([(r + 0.036, z0), (r + 0.05, z0 + 0.01), (r + 0.05, z1 - 0.01), (r + 0.036, z1)], 36), mat("felt" + c, c, 0.9), at=m)
-    n = 14
-    for k in range(n):
-        a = (k + 0.5) * TAU / n
-        if abs(math.remainder(a - math.pi / 2, TAU)) < 0.30:
-            continue
-        q = m @ place((r + 0.045) * math.cos(a), (r + 0.045) * math.sin(a), h - 0.52, a - math.pi / 2)
-        for line in horns(0.42, 0.60):
-            p.solid(tube(line, 0.019, 5), mat("felt" + (trim if k % 2 else BLUE), trim if k % 2 else BLUE, 0.9), True, 1.0, q)
-        p.solid((np.array([(-0.05, 0.01, 0.02), (0.05, 0.01, 0.02), (0, 0.01, 0.30), (0, 0.03, 0.12)]) * [1.4, 1, 1], np.array([(0, 3, 2), (3, 1, 2), (0, 1, 3)])), mat("felt" + GOLDEN, GOLDEN, 0.9), at=q)
+    band = [(r + 0.045, h - 0.60), (r + 0.045, h - 0.12)]
+    p.solid(lathe(band, 36), MOSAIC("red" if trim == RED else "blue", 0.48), True, 1.0, m, spin=(12, 2))
     # Треугольники по крыше.
     n = 12
     for k in range(n):
@@ -53,12 +36,7 @@ def yurt(p, x, y, turn, r=1.95, trim=RED, felt="#fbf4e6"):
     door = m @ place(0, r + 0.02, 0)
     p.solid(bar(-0.44, 0.44, -0.12, 0.05, -0.1, 1.32), mat("felt" + trim), at=door)
     p.solid(pane(0.70, 1.2), tex("wood", "#8a4a2a", "#b9713f", 7, 0.2), at=door @ place(0, 0.052, 0))
-    for zz in (0.32, 0.86):
-        for line in horns(0.5, 0.42):
-            p.solid(tube(line, 0.018, 5), mat("felt" + GOLDEN), True, 1.0, door @ place(0, 0.07, zz - 0.1))
-    p.solid(bar(-0.55, 0.55, 0.05, 1.5, -0.02, 0.035), mat("rug", "#a8233a", 0.95), at=door)
-    for k in range(3):
-        p.solid((np.array([(-0.2, 0, 0.04), (0, -0.2, 0.04), (0.2, 0, 0.04), (0, 0.2, 0.04)]), np.array([(0, 1, 2), (0, 2, 3)])), mat("felt" + (WHITE if k % 2 else GOLDEN), WHITE if k % 2 else GOLDEN, 0.9), at=door @ place(0, 0.38 + 0.42 * k, 0))
+    p.solid(bar(-0.55, 0.55, 0.05, 1.5, -0.02, 0.035), MOSAIC("red", 0.9), at=door)
 
 
 def tunduk_gate(p, y):
@@ -73,7 +51,7 @@ def tunduk_gate(p, y):
         # Войлочные кисти.
         for k in range(4):
             xx = x0 + s * (0.85 + 0.5 * k)
-            p.solid(lathe([(0.0, 0), (0.06, -0.06), (0.05, -0.16), (0.075, -0.2), (0.055, -0.62), (0, -0.60)], 9), mat("felt" + (RED, WHITE, BLUE, GOLDEN)[k], (RED, WHITE, BLUE, GOLDEN)[k], 0.95), True, at=place(xx, y, z + 3.42 + 0.07 * (3 - k)))
+            tassel(p, xx, y, z + 3.56 + 0.05 * (3 - k), mat("felt" + (RED, WHITE, BLUE, GOLDEN)[k], (RED, WHITE, BLUE, GOLDEN)[k], 0.95))
     z = p.z(y, x0)
     p.solid(tube(curve([(x0 - 3.25, y, z + 3.62), (x0 - 1.6, y, z + 3.80), (x0, y, z + 3.86), (x0 + 1.6, y, z + 3.80), (x0 + 3.25, y, z + 3.62)], 20), 0.115, 9), wood, True)
     c = z + 4.72

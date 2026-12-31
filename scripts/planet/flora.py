@@ -82,7 +82,7 @@ def crown(p, blobs, q, inner, light, count, size, sway=0.35, long_=1.7, seg=9, r
     for k, (x, y, z, r, sq) in enumerate(blobs):
         g = ball(x, y, z, r * 0.94, r * 0.94, r * sq * 0.94, seg, rows, 0.22, 2.4, k * 1.7)
         n = vnormals(g[0], tris(g[1])); n = n * 0.6 + round_(g[0]) * 0.5; n /= np.linalg.norm(n, axis=1, keepdims=True)
-        p.add(g, lambda v: tone_(v, -0.22), n, sway)
+        p.add(g, lambda v: tone_(v, -0.14), n, sway)
     g, n, c = leaves(blobs, count, size, q, long_=long_)
     col = np.repeat(tone_(c, 0.0) * q.uniform(0.86, 1.18, (len(c), 1)), 4, 0)
     if spice:
@@ -96,7 +96,7 @@ def trunk(p, points, radii, color, seg=7):
     p.add(tube(c, np.interp(np.linspace(0, len(radii) - 1, 9), np.arange(len(radii)), radii), seg, False), color)
 
 
-def cherry(seed=0, inner="#e58aa8", light="#fff0f2", big=1.0):
+def cherry(seed=0, inner="#ee9fb8", light="#fff4f5", big=1.0):
     p, q = Plant(), np.random.default_rng(40 + seed)
     bark = lambda v: two("#5a3a30", "#8a6350", 0.4 + 0.5 * noise(v[:, 0] * 9, v[:, 1] * 9, v[:, 2] * 3))
     lean = q.uniform(-0.25, 0.25, 2)
@@ -113,7 +113,7 @@ def cherry(seed=0, inner="#e58aa8", light="#fff0f2", big=1.0):
         if k % 2 == 0:
             blobs.append((e[0] * 1.35, e[1] * 1.35, e[2] - 0.22, 0.45 * big, 0.8))
     blobs += [(lean[0], lean[1], 3.05, 0.88 * big, 0.8), (lean[0] + 0.45, lean[1] - 0.3, 2.75, 0.75 * big, 0.8), (lean[0] - 0.5, lean[1] + 0.35, 2.8, 0.7 * big, 0.8)]
-    crown(p, blobs, q, inner, light, 760, 0.105, 0.4, 1.25, 8, 5)
+    crown(p, blobs, q, inner, light, 900, 0.115, 0.4, 1.2, 7, 5)
     return p.done()
 
 
@@ -358,6 +358,58 @@ def spike(inner, light, h=4.4, r=0.95, n=3):
     return p.done()
 
 
+# ————— лёгкие копии: их видно дальше 12–20 метров —————
+
+
+def far_tree(make, count, size, seg=6, rows=4):
+    """То же дерево с меньшим числом листьев, но крупнее."""
+    global crown
+    whole = crown
+    def small(p, blobs, q, inner, light, n, s, sway=0.35, long_=1.7, sg=9, rw=6, spice=None):
+        whole(p, blobs, q, inner, light, int(n * count), s * size, sway, long_, seg, rows, spice)
+    crown = small
+    try:
+        return make()
+    finally:
+        crown = whole
+
+
+def far_cluster(seed=0, colors=("#e07b93", "#fbd9d6")):
+    p = Plant()
+    for k in range(4):
+        a = k * TAU / 3 + 0.4
+        n = np.array([math.cos(a) * 0.55, math.sin(a) * 0.55, 0.9]) if k < 3 else np.array([0.05, 0, 1.0])
+        kind = ("rose", "cream", "bud", "rose")[(k + seed) % 4]
+        rings, c0, c1, base = fl.KINDS[kind]
+        if kind != "cream":
+            c0, c1 = colors
+        v, f, t = fl.bloom([r for r in rings[-2:]], seed * 3 + k, 2, 3)
+        vv, _ = move((v, f), fl.aim(n, a, 0.12, np.array([math.cos(a), math.sin(a), 0]) * 0.105 if k < 3 else np.array([0, 0, 0.055])))
+        nn = vv - [0, 0, -0.05]; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+        p.add((vv, f), fl.paint(t, c0, c1, base), nn)
+    for k in range(4):
+        a = k * TAU / 4 + 0.2; c, s = math.cos(a), math.sin(a)
+        v = np.array([[0.10 * c, 0.10 * s, 0.0], [0.18 * c - 0.05 * s, 0.18 * s + 0.05 * c, 0.02], [0.27 * c, 0.27 * s, 0.0], [0.18 * c + 0.05 * s, 0.18 * s - 0.05 * c, 0.02]])
+        p.add((v, np.array([(0, 3, 2), (0, 2, 1)])), "#6f9a45", np.tile([c * 0.5, s * 0.5, 0.8], (4, 1)))
+    return p.done()
+
+
+def far_wisteria(a="#9a78d6", b="#e6d6ff"):
+    p = Plant()
+    g = lathe([(0.0, -0.63), (0.030, -0.55), (0.042, -0.46), (0.050, -0.36), (0.068, -0.25), (0.078, -0.14), (0.085, -0.04), (0.04, 0.02)], 6, lambda t, h: 1 + 0.22 * np.sin(t * 3 + h * 34))
+    p.add(g, lambda v: two(a, b, 1 + v[:, 2] / 0.62 + 0.25 * np.sin(v[:, 2] * 60)), None, lambda v: -v[:, 2] / 0.62)
+    return p.done()
+
+
+def far_lavender(seed=0, a="#6d4fb0", b="#b69af0"):
+    p, q = Plant(), np.random.default_rng(seed + 9)
+    for k in range(6):
+        t, l = q.uniform(0, TAU), q.uniform(0.05, 0.2)
+        top = np.array([math.cos(t) * l, math.sin(t) * l, q.uniform(0.40, 0.56)])
+        p.add(tube([(top[0] * 0.2, top[1] * 0.2, 0), top * 0.72, top * 0.86, top], [0.006, 0.006, 0.022, 0.002], 3, False), lambda v: np.where((v[:, 2] > 0.27)[:, None], two(a, b, (v[:, 2] - 0.25) / 0.25), lin("#7f9b5c")), None, lambda v: v[:, 2])
+    return p.done()
+
+
 def ivy(seed=0, inner="#2f5a2a", light="#8fb050"):
     """Кусок зелени для арок и стен."""
     p, q = Plant(), np.random.default_rng(seed + 51)
@@ -373,6 +425,11 @@ MAKE = {
     "tulip": lambda: tulip(), "tulipy": lambda: tulip(1, "#e39a1c", "#ffe07a"), "poppy": lambda: poppy(), "daisy": lambda: daisy(), "corn": lambda: daisy(1, "#4f74dd", "#2c3f9c", 0.26, 0.04, 8), "pink": lambda: daisy(2, "#f59ab5", "#ffe08a", 0.2, 0.05, 7),
     "lavender": lambda: lavender(), "tuft": lambda: tuft(), "steppe": lambda: tuft(2, "#8a8a3a", "#ecd88a", 10, 0.32), "rose": lambda: bloom("rose", 1, 0, 0.12), "peony": lambda: bloom("peony", 1, 0, 0.16),
     "cluster0": lambda: cluster(0), "cluster1": lambda: cluster(1, ("#f0a3a8", "#fff0e6")), "wisteria": lambda: wisteria(), "ivy": lambda: ivy(),
+    "cherry0~": lambda: far_tree(lambda: cherry(0), 0.42, 1.5), "cherry1~": lambda: far_tree(lambda: cherry(1), 0.42, 1.5), "linden0~": lambda: far_tree(lambda: linden(0), 0.42, 1.5), "linden1~": lambda: far_tree(lambda: linden(1), 0.42, 1.5),
+    "birch0~": lambda: far_tree(lambda: birch(0), 0.42, 1.5), "birch1~": lambda: far_tree(lambda: birch(1), 0.42, 1.5), "cypress~": lambda: far_tree(lambda: cypress(0), 0.42, 1.5), "poplar~": lambda: far_tree(lambda: poplar(0), 0.42, 1.5),
+    "bush~": lambda: far_tree(lambda: bush(0), 0.36, 1.6), "rosebush~": lambda: far_tree(lambda: bush(1, spice=("#f28fa5", 0.34)), 0.36, 1.6), "whitebush~": lambda: far_tree(lambda: bush(2, spice=("#fff6f2", 0.4)), 0.36, 1.6),
+    "apple~": lambda: far_tree(lambda: linden(3, spice=("#d8302a", 0.05)), 0.42, 1.5), "pomegranate~": lambda: far_tree(lambda: linden(4, "#2f5f2f", "#7fa848", ("#d13a2c", 0.06)), 0.42, 1.5),
+    "cluster0~": lambda: far_cluster(0), "cluster1~": lambda: far_cluster(1, ("#f0a3a8", "#fff0e6")), "wisteria~": lambda: far_wisteria(), "lavender~": lambda: far_lavender(), "ivy~": lambda: far_tree(lambda: ivy(), 0.40, 1.55, 5, 3),
     "far_green": lambda: speck("#3f6a2c", "#a3bf58"), "far_pink": lambda: speck("#d97f9e", "#ffe6ea"), "far_gold": lambda: speck("#7f8a34", "#d9cf72"), "far_fir": lambda: spike("#1f4a35", "#6f9f66"), "far_cypress": lambda: spike("#24482c", "#6f9950", 4.8, 0.55, 1),
 }
 

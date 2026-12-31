@@ -8,8 +8,8 @@ def half(p, y0, sg, night):
         """Тот же участок, но фасад всегда смотрит в +y."""
         m = place(0, y0, 0, 0 if sg > 0 else math.pi)
 
-        def solid(self, geo, mt, smooth_=False, dense=1.0, at=None):
-            p.solid(geo, mt, smooth_, dense, self.m if at is None else self.m @ at)
+        def solid(self, geo, mt, smooth_=False, dense=1.0, at=None, **k):
+            p.solid(geo, mt, smooth_, dense, self.m if at is None else self.m @ at, **k)
 
         def live(self, geo, mt, at=None, smooth_=True, colors=None):
             p.live(geo, mt, self.m if at is None else self.m @ at, smooth_, colors)
@@ -25,7 +25,7 @@ def half(p, y0, sg, night):
 
     q = Turned()
     wall, trim, stone, gold = PLASTER("#f3dcc4"), TRIM(), brick("#ddccb0", "#e9dbc4", "#b9a686", 0.9, 0.36, 0.014, "any", 0.6), GOLD()
-    roof = tex("noise", "#5f8f93", "#86b3b0", 2.0, 0.05, 0.5)
+    roof = ROOF("#76a5a6", 1.8)
     H = 6.0
     q.solid(bar(-8.7, 8.7, 0, 5.5, 0, 0.85, False), stone)
     for s in (-1, 1):
@@ -79,7 +79,7 @@ def half(p, y0, sg, night):
         window(q, 2.6 * math.cos(a), 2.6 * math.sin(a), 7.82, 0.62, 1.05, night, True, None, a - math.pi / 2, sill=False, bars=(2, 3), t=0.07, lit=4.0)
     t = np.linspace(0, math.pi / 2, 12)
     shape = np.stack([2.58 * np.cos(t) ** 0.92, 9.28 + 2.75 * np.sin(t)], 1); shape[-1, 0] = 0.3
-    q.solid(dome(shape, 48, 24, 0.035, 0, math.pi), roof if not night else tex("noise", "#4d7f8a", "#7fb0b4", 2.0, 0.05, 0.5), True)
+    q.solid(dome(shape, 48, 24, 0.035, 0, math.pi), tex("noise", "#5f8f93", "#86b3b0", 2.0, 0.05, 0.5) if not night else tex("noise", "#4d7f8a", "#7fb0b4", 2.0, 0.05, 0.5), True)
     for k in range(9):
         a = math.pi * k / 8
         q.live(tube(np.stack([(shape[:, 0] + 0.035) * math.cos(a), (shape[:, 0] + 0.035) * math.sin(a) + (0.02 if k in (0, 8) else 0), shape[:, 1]], 1), 0.035, 5, False), gold)

@@ -11,6 +11,31 @@ import land
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/deep")
 
 
+def pattern(v, f, step, uv=None, spin=None):
+    """Координаты узора по углам граней, в повторах. spin = (повторов вокруг оси, точек в профиле)."""
+    P = v[f]
+    if uv is not None:
+        q = np.asarray(uv, float)[f]
+    elif spin:
+        a = np.arctan2(P[..., 1], P[..., 0]) / TAU
+        far = np.hypot(P[..., 0], P[..., 1]) > 1e-4
+        ref = np.where(far[:, :1], a[:, :1], np.where(far[:, 1:2], a[:, 1:2], a[:, 2:3]))
+        a = np.where(far, a, ref); a = a + np.round(ref - a)
+        first = v[: spin[1]]
+        l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(first, axis=0), axis=1))])
+        q = np.stack([a * spin[0], l[f % spin[1]] / step], -1)
+    else:
+        n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+        t = np.stack([-n[:, 1], n[:, 0], 0 * n[:, 0]], 1); flat = np.abs(n[:, 2]) > 0.985
+        t[flat] = (1, 0, 0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
+        # Соседние грани одной плоскости получают ровно одинаковые оси.
+        t = np.round(t, 3); b = np.round(np.cross(n, t), 3); b[flat] = (0, 1, 0)
+        q = np.stack([(P * t[:, None]).sum(-1), (P * b[:, None]).sum(-1)], -1) / step
+        if len(q) and np.abs(q - np.round(q.reshape(-1, 2).mean(0))).max() > 44:
+            P = P - v.mean(0); q = np.stack([(P * t[:, None]).sum(-1), (P * b[:, None]).sum(-1)], -1) / step
+    return q - np.round(q.reshape(-1, 2).mean(0)) if len(q) else q
+
+
 class Place:
     def __init__(self, name):
         self.name, self.s0, self.s1 = name, land.FROM[name], land.TO[name]
@@ -19,6 +44,11 @@ class Place:
         self.parts, self.lives, self.plants, self.lamps, self.glows, self.marks, self.waters = [], [], [], [], [], {}, []
         self.night = self.mood["night"]
         self.movers = {}
+        self.clear = []
+
+    def glass(self, geo, at=None):
+        """Стекло витрины: на сайте прозрачное, с бликами."""
+        self.clear.append(move(geo, at) if at is not None else geo)
 
     def mover(self, name, pivot):
         """Подвижная часть построек: створка моста, дверь. Возвращает её номер."""
@@ -31,18 +61,26 @@ class Place:
     def road(self, y):
         return float(land.X(self.s0 + y))
 
-    def solid(self, geo, m, smooth_=False, dense=1.0, at=None, tag=0):
-        """Постройка: свет запекается в картинку участка. tag — номер подвижной части."""
-        if at is not None:
-            geo = move(geo, at)
+    def solid(self, geo, m, smooth_=False, dense=1.0, at=None, tag=0, uv=None, spin=None):
+        """Постройка: свет запекается в картинку участка. tag — номер подвижной части, uv и spin — ход узора."""
         v, f = join(geo) if np.asarray(geo[1]).shape[1] == 4 else geo
+        v, f = np.asarray(v, float), np.asarray(f)
         # Повторы и грани без площади Blender выбросил бы сам и сбил номера.
         k = np.sort(np.asarray(f), 1)
         _, one = np.unique(k, axis=0, return_index=True)
         one = np.sort(one)
         f = np.asarray(f)[one]; k = k[one]
         f = f[(k[:, 0] != k[:, 1]) & (k[:, 1] != k[:, 2])]
-        self.parts.append((np.asarray(v, float), np.asarray(f), m, smooth_, dense, tag))
+        layer = int(m.get("tile", -1)) + 1
+        if m.name == "deck":
+            w = v if at is None else move((v, f), at)[0]
+            uv = np.stack([land.off(self.s0 + w[:, 1], w[:, 0]) / 1.9, w[:, 1] / 1.9], 1)
+        q = pattern(v, f, m["step"], uv, spin) if layer else np.zeros((len(f), 3, 2))
+        if at is not None:
+            v = move((v, f), at)[0]
+            if np.linalg.det(at[:3, :3]) < 0:
+                f, q = f[:, ::-1], q[:, ::-1]
+        self.parts.append((v, f, m, smooth_, dense, tag, q, layer))
 
     def live(self, geo, m, at=None, smooth_=True, colors=None):
         """Золото и другие зеркальные вещи: свет считается на сайте."""
@@ -161,12 +199,12 @@ def build(name, samples=32, look=False):
     # Постройки одной сеткой.
     solids = None
     if p.parts:
-        mats, V, F, M, S, D, G, n = [], [], [], [], [], [], [], 0
-        for v, f, m, sm, dense, tag in p.parts:
+        mats, V, F, M, S, D, G, Q, K, n = [], [], [], [], [], [], [], [], [], 0
+        for v, f, m, sm, dense, tag, q, layer in p.parts:
             if m not in mats:
                 mats.append(m)
             V.append(v); F.append(f + n); n += len(v)
-            M.append(np.full(len(f), mats.index(m))); S.append(np.full(len(f), sm)); D.append(np.full(len(f), dense)); G.append(np.full(len(f), tag))
+            M.append(np.full(len(f), mats.index(m))); S.append(np.full(len(f), sm)); D.append(np.full(len(f), dense)); G.append(np.full(len(f), tag)); Q.append(q); K.append(np.full(len(f), layer))
         solids = obj("solids", (np.concatenate(V), np.concatenate(F)), None, False)
         me = solids.data
         for m in mats:
@@ -176,7 +214,7 @@ def build(name, samples=32, look=False):
         me.polygons.foreach_set("material_index", np.concatenate(M).astype(np.int32))
         me.polygons.foreach_set("use_smooth", np.concatenate(S).astype(bool))
         p.dense, p.tag = np.concatenate(D), np.concatenate(G)
-        p.deck = np.isin(np.concatenate(M), [i for i, m in enumerate(mats) if m.name.startswith("deck")])
+        p.weave = np.concatenate([np.concatenate(Q).reshape(-1, 2), np.repeat(np.concatenate(K), 3)[:, None]], 1)
     for g, m, sm, c in p.lives:
         obj("live", g, m, sm, c)
     # Растения: копии моделей.
@@ -281,16 +319,17 @@ def bake_place(name, draft):
         pic = Image.fromarray((rgb * 255 + 0.5).astype(np.uint8))
         pic.save(f"{OUT}/{name}-s.webp", quality=76, method=6)
         say("постройки", f"{(a[..., 3] > 0.5).mean():.0%} картинки занято")
-        v, f, nn, uv_, _ = geo_of(solids)
+        # Узор: повторы ±48 в 16 битах и номер слоя.
+        w = np.concatenate([np.round((p.weave[:, :2] / 96 + 0.5) * 65535), p.weave[:, 2:]], 1).astype(int)
+        assert w.min() >= 0 and w.max() <= 65535, "узор не помещается"
+        v, f, nn, uv_, _, first = geo_of(solids, w)
+        e = w[first]
         me = solids.data
         poly = np.empty(len(me.loop_triangles), np.int32); me.loop_triangles.foreach_get("polygon_index", poly)
-        # Полотно мостов получает тот же рисунок брусчатки, что и дорога.
-        e = np.zeros((len(v), 2)); on = np.unique(f[p.deck[poly]])
-        e[on, 0] = (land.off(p.s0 + v[on, 1], v[on, 0]) / 80 + 0.5) * 65535; e[on, 1] = np.clip(v[on, 1] / p.L, 0, 1) * 65535
         for tag in np.unique(p.tag):
             name_ = "solid" if tag == 0 else f"part{tag}"
             pivot = np.zeros(3) if tag == 0 else np.array(p.movers[tag]["pivot"], float)
-            entry = out.mesh(name_, land.bend(v, p.s0), f[p.tag[poly] == tag], flat=True, t=(np.round(np.clip(uv_, 0, 1) * 65535).astype(int), "u16"), e=(np.round(e).astype(int), "u16"))
+            entry = out.mesh(name_, land.bend(v, p.s0), f[p.tag[poly] == tag], flat=True, t=(np.round(np.clip(uv_, 0, 1) * 65535).astype(int), "u16"), e=(e, "u16"))
             if tag:
                 entry["pivot"] = land.bend(pivot, p.s0).round(4).tolist(); entry["name"] = p.movers[tag]["name"]
     # Земля сайта: без запаса по краям.
@@ -304,16 +343,19 @@ def bake_place(name, draft):
     if lives:
         v, f, nn, c, m, soft = gather(lives)
         out.mesh("live", land.bend(v, p.s0), f, flat=True, n=(np.concatenate([n8(land.bend_n(nn, v, p.s0)), u8(soft)[:, None]], 1), "u8"), c=(srgb8(c), "u8"), m=(np.concatenate([u8(m), np.full((len(v), 1), 255)], 1), "u8"))
+    if p.clear:
+        v, f = join(*p.clear)
+        o = obj("glass", (v, f), None, False); v, f, nn, *_ = geo_of(o); bpy.data.objects.remove(o)
+        out.mesh("glass", land.bend(v, p.s0), f, flat=True, n=(np.concatenate([n8(land.bend_n(nn, v, p.s0)), np.zeros((len(v), 1), int)], 1), "u8"))
     # Растения: места, повороты, цвет и сколько солнца до них доходит.
     dg = bpy.context.evaluated_depsgraph_get()
     az, el = np.radians(p.mood["sun"][:2])
     to_sun = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
-    lum = lambda y, x: lightmap[min(H - 1, max(0, int(y / p.L * H))), min(W - 1, max(0, int((np.interp(x, xs, ts) * 0.5 + 0.5) * W)))]
     kinds = {}
     for kind, m, tint in p.plants:
         kinds.setdefault(kind, []).append((m, tint))
     book = {}
-    open_light = np.median(lightmap.reshape(-1, 3), 0)
+    LP, LE = np.array([a[0] for a in p.lamps], float).reshape(-1, 3), np.array([np.array(a[2]) * a[1] for a in p.lamps], float).reshape(-1, 3)
     import flora
     for kind, items in kinds.items():
         items.sort(key=lambda a: (round(a[0][1, 3] / 3), a[0][0, 3]))
@@ -325,8 +367,12 @@ def bake_place(name, draft):
             seen, _, _, _, hit, _ = s.ray_cast(dg, Vector((x, y, z + hgt * 0.75)) + to_sun * 1.6 * max(hgt * 0.45, 0.3), to_sun, distance=60)
             q = m[:3, :3] / k
             rows.append([x, y, z, k, *quat(q)])
-            around_ = np.clip(lum(y, x) / (open_light + 1e-4), 0.0, 3.0) if p.night > 0.5 else np.ones(3)
-            tint.append([*np.asarray(t, float), 0.25 if seen else 1.0, *np.clip(around_ / 3, 0, 1)])
+            # Лампы вокруг: каждая добавляет свой цвет, чем ближе — тем сильнее.
+            glow = np.zeros(3)
+            if len(LP):
+                d2 = ((LP - [x, y, z + min(hgt * 0.5, 1.2)]) ** 2).sum(1)
+                glow = (LE / (4 * math.pi * np.maximum(d2, 0.30))[:, None]).sum(0) / math.pi * 0.8
+            tint.append([*np.asarray(t, float), 0.25 if seen else 1.0, *np.sqrt(np.clip(glow / 2, 0, 1))])
         rows, tint = np.array(rows), np.array(tint)
         pos = land.bend(rows[:, :3], p.s0)
         lo, sz = pos.min(0), np.maximum(np.ptp(pos, 0), 1e-3)

@@ -3,7 +3,7 @@ import land
 from arch import *
 
 
-def mansion(p, y0, y1, side, h, color, front=4.9, deep=5.0, style=0, floors=2):
+def mansion(p, y0, y1, side, h, color, front=4.9, deep=5.0, style=0, floors=2, night=False, dark=0.3):
     """Особняк вдоль дороги: фасад смотрит на дорогу."""
     yc = (y0 + y1) / 2
     x0 = p.road(yc) + side * front
@@ -16,7 +16,7 @@ def mansion(p, y0, y1, side, h, color, front=4.9, deep=5.0, style=0, floors=2):
     S(bar(-w / 2, w / 2, -deep, 0, 0.7, h, False), wall)
     S(cornice(-w / 2, w / 2, -deep, 0, h, 0.4, 0.26), trim)
     v = np.array([(-w / 2 - 0.1, 0.1, h + 0.4), (w / 2 + 0.1, 0.1, h + 0.4), (w / 2 + 0.1, -deep, h + 0.4), (-w / 2 - 0.1, -deep, h + 0.4), (-w / 2 + 0.9, -1.3, h + 1.35), (w / 2 - 0.9, -1.3, h + 1.35), (w / 2 - 0.9, -deep, h + 1.35), (-w / 2 + 0.9, -deep, h + 1.35)])
-    S((v, np.array([(1, 0, 4, 5), (2, 1, 5, 6), (0, 3, 7, 4), (5, 4, 7, 6)])), tex("noise", "#6f8f86", "#93ada2", 3, 0.1, 0.6))
+    S((v, np.array([(1, 0, 4, 5), (2, 1, 5, 6), (0, 3, 7, 4), (5, 4, 7, 6)])), ROOF("#7f9e94", 1.7))
     n = max(3, int(round(w / 1.35)))
     fh = (h - 0.7) / floors
     for i in range(n):
@@ -24,7 +24,7 @@ def mansion(p, y0, y1, side, h, color, front=4.9, deep=5.0, style=0, floors=2):
         mid = style and abs(i - (n - 1) / 2) < 1.1
         for k in range(floors):
             z = 0.7 + fh * k + fh * 0.22
-            window(p, *(m @ np.array([x, 0, 0, 1]))[:2], z, 0.62, fh * 0.56, False, (k == floors - 1 and mid) or style == 2, "tri" if k == 1 and not mid else ("flat" if k == 0 else None), math.pi / 2 if side > 0 else -math.pi / 2, dense=0.9)
+            window(p, *(m @ np.array([x, 0, 0, 1]))[:2], z, 0.62, fh * 0.56, night and noise(i * 7.3 + y0, k * 5.1) > dark * 2 - 1, (k == floors - 1 and mid) or style == 2, "tri" if k == 1 and not mid else ("flat" if k == 0 else None), math.pi / 2 if side > 0 else -math.pi / 2, dense=0.9, lit=2.4)
         if i:
             S(bar(-w / 2 + i * w / n - 0.10, -w / 2 + i * w / n + 0.10, 0, 0.10, 0.7, h), trim)
     if style == 1:
@@ -82,7 +82,7 @@ def church(p, y, x):
         a = (w + 0.5) * TAU / 8
         p.solid(pane(0.36, 1.2, True), GLASS(), at=q @ place(0.96 * math.cos(a), 0.96 * math.sin(a), 0.6, a - math.pi / 2))
         p.solid(pane(0.62, 0.62, True), trim, at=q @ place(1.12 * math.cos(a), 1.12 * math.sin(a), 2.36, a - math.pi / 2))
-    p.solid(lathe([(1.0, 2.4), (0.62, 3.7), (0.34, 5.0), (0.36, 5.1), (0.30, 5.16)], 8), tex("cells", "#3f8f6a", "#e6d28a", 9, 0.1), at=q)
+    p.solid(lathe([(1.0, 2.4), (0.62, 3.7), (0.34, 5.0), (0.36, 5.1), (0.30, 5.16)], 8), ROOF("#5fa884", 1.3), at=q)
     p.live(lathe(onion(0.5, 1.05, 16, 0.6), 22), GOLD(), q @ place(0, 0, 5.12))
     cross(p, q @ place(0, 0, 6.14), 1.0)
 

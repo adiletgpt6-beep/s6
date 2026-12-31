@@ -158,8 +158,8 @@ def slim(o, target):
     return o
 
 
-def geo_of(o):
-    """Треугольники, вершины и нормали углов (сварены по одинаковым нормалям)."""
+def geo_of(o, loops=None):
+    """Треугольники, вершины и нормали углов (сварены по одинаковым нормалям). loops — ещё значения по углам граней."""
     me = o.data
     me.calc_loop_triangles()
     n = len(me.vertices)
@@ -173,9 +173,10 @@ def geo_of(o):
     uv = None
     if me.uv_layers:
         uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers.active.data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
-    key = np.concatenate([lv[:, None], np.round(nn * 24).astype(int)] + ([np.round(uv * 8192).astype(int)] if uv is not None else []), 1)
+    key = np.concatenate([lv[:, None], np.round(nn * 24).astype(int)] + ([np.round(uv * 8192).astype(int)] if uv is not None else []) + ([np.asarray(loops)] if loops is not None else []), 1)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    return co[lv[first]], inv.reshape(-1)[t].reshape(-1, 3), nn[first], None if uv is None else uv[first], lv[first]
+    out = co[lv[first]], inv.reshape(-1)[t].reshape(-1, 3), nn[first], None if uv is None else uv[first], lv[first]
+    return out if loops is None else (*out, first)
 
 
 def tree(o):

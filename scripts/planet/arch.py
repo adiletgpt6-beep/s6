@@ -8,6 +8,8 @@ from bl import *
 def tex(kind, a, b, scale=4.0, bump=0.25, rough=0.85, detail=3.0, dist=0.02, name=None, **kw):
     """Шумный материал из двух цветов: штукатурка, камень, дерево, черепица."""
     name = name or f"{kind}{a}{b}{scale}"
+    if kind == "wood":
+        return WOOD("#%02x%02x%02x" % tuple(int((int(a[i : i + 2], 16) + int(b[i : i + 2], 16)) / 2) for i in (1, 3, 5)))
 
     def make(N, L, B):
         co = N.new("ShaderNodeTexCoord")
@@ -18,6 +20,11 @@ def tex(kind, a, b, scale=4.0, bump=0.25, rough=0.85, detail=3.0, dist=0.02, nam
             n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
             L.new(co.outputs["Object"], n.inputs["Vector"]); out = n.outputs[0]
             ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.32, 0.68
+        elif kind == "strata":
+            m = N.new("ShaderNodeMapping"); m.inputs["Scale"].default_value = kw.get("stretch", (0.5, 0.5, 4.0))
+            n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Distortion"].default_value = scale, detail, 0.6
+            L.new(co.outputs["Object"], m.inputs["Vector"]); L.new(m.outputs[0], n.inputs["Vector"]); out = n.outputs[0]
+            ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.34, 0.66
         elif kind == "cells":
             n = N.new("ShaderNodeTexVoronoi"); n.inputs["Scale"].default_value = scale
             L.new(co.outputs["Object"], n.inputs["Vector"]); out = n.outputs[0]
@@ -35,45 +42,32 @@ def tex(kind, a, b, scale=4.0, bump=0.25, rough=0.85, detail=3.0, dist=0.02, nam
     return mat(name, a, rough, build=make)
 
 
+def tiled(name, color, layer, step, rough=0.85, metal=0.0, coat=0.0):
+    """Материал с чётким повторяющимся узором: слой tiles.webp, step — метры на повтор."""
+    m = mat(name, color, rough, metal, coat)
+    m["tile"], m["step"] = layer, float(step)
+    return m
+
+
 def brick(a, b, mortar, w=0.42, h=0.15, gap=0.012, axis="xz", bump=0.5, offset=0.5, name=None, rough=0.85, rot=0.0):
-    """Кладка: камень, кирпич, брусчатка. axis — в какой плоскости лежит рисунок."""
-    name = name or f"brick{a}{b}{w}{h}{axis}{rot}"
-
-    def make(N, L, B):
-        co = N.new("ShaderNodeTexCoord"); s = N.new("ShaderNodeSeparateXYZ"); c = N.new("ShaderNodeCombineXYZ")
-        L.new(co.outputs["Object"], s.inputs[0])
-        if axis == "any":
-            add = N.new("ShaderNodeMath"); add.operation = "ADD"
-            L.new(s.outputs[0], add.inputs[0]); L.new(s.outputs[1], add.inputs[1]); L.new(add.outputs[0], c.inputs[0]); L.new(s.outputs[2], c.inputs[1])
-        else:
-            i = {"x": 0, "y": 1, "z": 2}
-            L.new(s.outputs[i[axis[0]]], c.inputs[0]); L.new(s.outputs[i[axis[1]]], c.inputs[1])
-        t = N.new("ShaderNodeTexBrick")
-        t.offset = offset
-        for k, v in (("Color1", a), ("Color2", b), ("Mortar", mortar)):
-            t.inputs[k].default_value = (*lin(v), 1)
-        t.inputs["Scale"].default_value, t.inputs["Brick Width"].default_value, t.inputs["Row Height"].default_value, t.inputs["Mortar Size"].default_value, t.inputs["Mortar Smooth"].default_value = 1.0, w, h, gap, 0.3
-        L.new(c.outputs[0], t.inputs["Vector"])
-        n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 3.0; n.inputs["Detail"].default_value = 4.0
-        L.new(co.outputs["Object"], n.inputs["Vector"])
-        mx = N.new("ShaderNodeMix"); mx.data_type, mx.blend_type = "RGBA", "MULTIPLY"; mx.inputs[0].default_value = 0.35
-        L.new(t.outputs["Color"], mx.inputs[6]); L.new(n.outputs[0], mx.inputs[7]); L.new(mx.outputs[2], B.inputs["Base Color"])
-        g = N.new("ShaderNodeGamma"); g.inputs[1].default_value = 0.88
-        L.new(mx.outputs[2], g.inputs[0]); L.new(g.outputs[0], B.inputs["Base Color"])
-        if bump:
-            u = N.new("ShaderNodeBump"); u.invert = True; u.inputs["Strength"].default_value, u.inputs["Distance"].default_value = bump, 0.015
-            L.new(t.outputs["Fac"], u.inputs["Height"]); L.new(u.outputs[0], B.inputs["Normal"])
-
-    return mat(name, a, rough, build=make)
+    """Кладка: крупный тёсаный камень или кирпич."""
+    c = lin(a) * 0.55 + lin(b) * 0.45
+    big = w > 0.45
+    return tiled(name or f"brick{a}{b}{w}", c, 1 if big else 2, w * (2 if big else 3), rough)
 
 
+WOOD = lambda c="#a9794f", step=0.85: tiled(f"wood{c}{step}", c, 4, step, 0.75)
+ROOF = lambda c="#6f8f86", step=1.5: tiled(f"roof{c}{step}", c, 3, step, 0.7)
+THATCH = lambda c="#c9a565", step=1.1: tiled(f"thatch{c}", c, 5, step, 0.95)
+# Мозаика: сама краска лежит в слое, стена под ней почти белая.
+MOSAIC = lambda k, step=1.0: tiled(f"mosaic{k}{step}", "#eeeeee", {"star": 7, "vine": 8, "brick": 9, "dome": 10, "red": 11, "blue": 12}[k], step, 0.45)
 GOLD = lambda: mat("gold", "#e9b04a", 0.22, 1.0)
 GLASS = lambda: mat("dayglass", "#33506a", 0.12, 0.0, 0.6)
 LIT = lambda k=5.0: mat(f"litglass{k}", "#ffd79a", 0.4, glow="#ffb45a", power=k)
 IRON = lambda: mat("iron", "#22262b", 0.45, 0.5)
-PLASTER = lambda c="#f4e7cd": tex("noise", c, "#fffaf0", 1.3, 0.05, 0.9)
+PLASTER = lambda c="#f4e7cd": tiled("plaster" + c, lin(c) * 0.75 + lin("#fffaf0") * 0.25, 6, 2.6, 0.9)
 TRIM = lambda: mat("trimwhite", "#fffaf0", 0.75)
-DECK = lambda: tex("noise", "#d9c39b", "#eadabb", 0.9, 0.0, 0.95, name="deck")
+DECK = lambda: tiled("deck", "#e2cfab", 0, 1.9, 0.95)
 MARBLE = lambda: tex("noise", "#efe5d6", "#fffdf8", 2.2, 0.04, 0.55)
 
 
@@ -329,3 +323,89 @@ def horse(p, x, y, turn, coat, mane, s=1.0, graze=False, seed=0):
     for sx in (-1, 1):
         for yy in (0.45, -0.50):
             p.solid(ball(sx * 0.15, yy + 0.02, 0.06, 0.062, 0.07, 0.062, 8, 5), mat("hoof", "#3a2a20", 0.6), True, 0.6, m)
+
+
+# ————— арки, купола, кисти —————
+
+
+def strip(A, B):
+    """Лента между двумя линиями точек; лицо — (вдоль A) × (от A к B)."""
+    A, B = np.asarray(A, float), np.asarray(B, float)
+    n = len(A); i = np.arange(n - 1)
+    return np.concatenate([A, B]), np.stack([i, i + 1, i + 1 + n, i + n], 1)
+
+
+def ogive(a, h0, h1, n=11, sharp=0.27):
+    """Стрельчатая арка слева направо: (x, z)."""
+    t = np.sin(np.linspace(-math.pi / 2, math.pi / 2, 2 * n + 1))
+    return np.stack([a * t, h0 + (h1 - h0) * ((1 - sharp) * np.sqrt(np.clip(1 - t * t, 0, 1)) + sharp * (1 - np.abs(t)))], 1)
+
+
+def arcade(p, m, bays, w, H, a, h0, h1, depth, wall, soffit=None, back=None, sharp=0.27, dense=1.0, n=9, over=None):
+    """Стена с арками: ширина пролёта w, высота стены H; лицо к +y, середина низа в нуле. over — отделка над аркой."""
+    ol = ogive(a, h0, h1, n, sharp)
+    at3 = lambda q, y: np.stack([q[:, 0], np.full(len(q), y), q[:, 1]], 1)
+    for i in range(bays):
+        k = m @ place((i - (bays - 1) / 2) * w)
+        for x0, x1 in ((-w / 2, -a), (a, w / 2)):
+            if x1 - x0 > 1e-3:
+                p.solid(patch((x1, 0, 0), (x0 - x1, 0, 0), (0, 0, h0), 1.4), wall, dense=dense, at=k)
+                p.solid(patch((x1, 0, h0), (x0 - x1, 0, 0), (0, 0, H - h0), 1.4), over or wall, dense=dense, at=k)
+        r = ol[::-1]
+        p.solid(strip(at3(r, 0), at3(np.stack([r[:, 0], np.full(len(r), H)], 1), 0)), over or wall, dense=dense, at=k)
+        full = np.concatenate([[(-a, 0)], ol, [(a, 0)]])
+        if depth:
+            l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(full, axis=0), axis=1))])
+            sm = soffit or wall; st = sm.get("step", 1.0); g = strip(at3(full, 0), at3(full, -depth))
+            p.solid(g, sm, dense=dense * 0.8, at=k, uv=np.concatenate([np.stack([0 * l, l / st], 1), np.stack([0 * l + depth / st, l / st], 1)]))
+        if back:
+            p.solid(strip(at3(np.stack([r[:, 0], 0 * r[:, 0]], 1), -depth), at3(r, -depth)), back, dense=dense, at=k)
+    return ol
+
+
+def tassel(p, x, y, z, m, s=1.0, dense=0.9):
+    p.solid(lathe([(0, -0.60), (0.055, -0.62), (0.075, -0.2), (0.05, -0.16), (0.06, -0.06), (0.0, 0)], 9), m, True, dense, place(x, y, z, 0, s))
+
+
+def lantern(p, x, y, z, color="#ffd79a", glow="#ffb45a", power=30, s=1.0, lamp_color=(1, 0.66, 0.36), drop=0.5, k=7.0, spark=0.8, gem=False):
+    """Подвесной фонарик: стекло светится, верх и низ из металла."""
+    m = place(x, y, z, 0, s)
+    p.solid(tube([(0, 0, 0), (0, 0, drop)], 0.008 / s, 4), IRON(), dense=0.4, at=m)
+    skin = mat(f"lamp{glow}{k}", color, 0.4, glow=glow, power=k)
+    if gem:
+        skin["tile"], skin["step"] = 13, 0.32
+    p.solid(lathe([(0.0, -0.42), (0.05, -0.40), (0.13, -0.28), (0.155, -0.18), (0.12, -0.06), (0.06, 0.0)], 14), skin, True, 0.6, m, spin=(3, 6))
+    p.solid(lathe([(0.075, -0.02), (0.05, 0.05), (0.015, 0.09), (0.0, 0.12)], 10), mat("brass", "#c08a3a", 0.35, 0.8), True, 0.6, m)
+    p.solid(tassel_geo(), mat("brass"), True, 0.5, m @ place(0, 0, -0.42, 0, 0.35))
+    if power:
+        p.lamp(x, y, z - 0.18 * s, power, lamp_color, 0.12 * s)
+    p.spark(x, y, z - 0.18 * s, spark * s)
+
+
+def tassel_geo():
+    return lathe([(0, -0.5), (0.05, -0.5), (0.07, -0.18), (0.04, -0.1), (0.05, -0.04), (0, 0)], 8)
+
+
+def words(text, size=1.0, depth=0.03, font=None, bevel=0.0, res=4):
+    """Объёмные буквы: стоят в плоскости xz, лицом к −y, середина низа в нуле."""
+    c = bpy.data.curves.new("t", "FONT")
+    c.body, c.size, c.extrude, c.bevel_depth, c.resolution_u, c.bevel_resolution = text, size, depth / 2, bevel, res, 1
+    c.align_x, c.align_y = "CENTER", "BOTTOM_BASELINE"
+    if font:
+        c.font = bpy.data.fonts.load(font, check_existing=True)
+    o = bpy.data.objects.new("t", c); bpy.context.scene.collection.objects.link(o)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    me.calc_loop_triangles()
+    v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v)
+    f = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("vertices", f)
+    bpy.data.objects.remove(o); bpy.data.curves.remove(c); bpy.data.meshes.remove(me)
+    v = v.reshape(-1, 3)
+    return np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1), f.reshape(-1, 3)
+
+
+CLOTH = lambda k: tiled(f"cloth{k}", "#f0f0f0", 100 + k, 1.0, 0.8)
+
+
+def poles(p, a, b, drop, n, **k):
+    """Гирлянда огоньков между двумя точками с крупными лампочками."""
+    bulbs(p, a, b, drop, n, 0.045, **k)

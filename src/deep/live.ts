@@ -19,7 +19,7 @@ void main(){
  ${o.sway ?? ""}
  mat4 world=modelMatrix${o.copies ? "*instanceMatrix" : ""};
  vec4 w=world*vec4(p,1.);W=w.xyz;N=mat3(world)*q;V=cameraPosition-w.xyz;C=c.rgb;M=m;S=n.w;
- ${o.copies ? "C*=sqrt(tint.rgb*tint.rgb*4.);L=vec4(lit.rgb*3.,tint.a);" : ""}${o.tint ? "G=c.a;" : ""}
+ ${o.copies ? "C*=sqrt(tint.rgb*tint.rgb*4.);L=vec4(lit.rgb*lit.rgb*2.,tint.a);" : ""}${o.tint ? "G=c.a;" : ""}
  gl_Position=projectionMatrix*viewMatrix*w;
 }`,
     fragmentShader: `
@@ -47,8 +47,9 @@ void main(){
  vec3 bounce=soil*.75+beam*seen*max(0.,dot(sun,up))*vec3(.34,.29,.2);
  vec3 sky=mix(bounce,mix(low,top,smoothstep(0.,1.,h*.5+.35)),smoothstep(-.8,.6,h));
  float soft=mix(max(0.,d),max(0.,(d+.45)/1.45),S*.75);
- ${o.copies ? "sky*=L.rgb;float seen=L.a;" : ""}
+ ${o.copies ? "float seen=L.a;" : ""}
  vec3 l=sky*ao+beam*seen*soft*mix(1.,ao,.55)+lamp*(.35+.65*max(0.,h*.5+.5))*ao;
+ ${o.copies ? "l+=L.rgb*(.55+.45*h)*mix(1.,ao,.7);" : ""}
  // Мягкое просвечивание кожи, лепестков и ткани.
  l+=beam*seen*S*.16*max(0.,-d)*vec3(1.,.72,.55)*ao;
  vec3 c=base*l*(1.+.25*S*(1.-ao)*vec3(1.,.4,.3));
