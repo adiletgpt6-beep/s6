@@ -5,6 +5,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch(); let bad = 0;
   const ok = (v, name) => { if (!v) bad++; console.log(v ? "ok  " : "FAIL", name); };
+  /** Эти проверки — о рисованной версии: объёмную выключаем, её проверяет e2e-deep. */
   async function page(q, o = {}) {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? "reduce" : "no-preference" }), p = await c.newPage();
     p.errors = []; p.on("pageerror", (e) => p.errors.push(e.message)); if (o.block) await p.route(o.block, (r) => o.hang ? undefined : r.abort());

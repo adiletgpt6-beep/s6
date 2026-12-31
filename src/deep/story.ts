@@ -61,6 +61,14 @@ export const KEYS: Key[] = [
   k("finale", 1, 381, [0, 372, 0], [0, -64, 0], 52, 1, 1),
 ];
 
+/** Фильм: место, сколько секунд до него ехать, какой текст успеть прочесть. */
+type Stop = [name: Leg, u: number, seconds: number, read?: string];
+export const CUT: Stop[] = [
+  ["hero", 0, 0], ["hero", 0.1, 3.4], ["hero", 0.55, 4.2], ["letter", 0.24, 5], ["letter", 0.74, 5, "#letter"], ["date", 0.3, 3.4], ["date", 0.72, 4.2], ["count", 0.26, 4.4], ["count", 0.74, 5], ["plan", 0.5, 3.8],
+  ["kg", 0.3, 4.4], ["kg", 0.74, 4, ".ticket"], ["ru", 0.3, 3.8], ["ru", 0.76, 4.2, ".ticket"], ["kz", 0.3, 3.6], ["kz", 0.74, 3.8, ".ticket"], ["uz", 0.3, 3.8], ["uz", 0.74, 4, ".ticket"], ["tr", 0.3, 3.8], ["tr", 0.76, 4.4, ".ticket"], ["en", 0.34, 4], ["en", 0.8, 4.4, ".ticket"],
+  ["dress", 0.32, 4.4], ["dress", 0.76, 4.6, ".text"], ["place", 0.3, 4.6], ["place", 0.76, 6, ".text"], ["space", 0.4, 4.6], ["space", 0.92, 5.4], ["rsvp", 0.04, 3.4], ["rsvp", 0.6, 4.6], ["finale", 0, 4], ["finale", 0.0001, 5],
+];
+
 /** Гладкая кривая через точки без перелётов (Fritsch–Carlson): машина не катится назад, камера не проскакивает. */
 export function line(x: number[], y: number[]) {
   const n = x.length, d: number[] = [], m: number[] = []; for (let i = 0; i < n - 1; i++) d.push((y[i + 1] - y[i]) / (x[i + 1] - x[i]));

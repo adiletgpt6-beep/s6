@@ -1,0 +1,38 @@
+import { existsSync, readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import * as T from "three";
+import { describe, expect, it } from "vitest";
+import { at, basis, heading, R, ROUND } from "../src/deep/globe";
+import { from, MOODS } from "../src/deep/mood";
+import { CUT, KEYS, leg, LEGS, line, ORDER, script } from "../src/deep/story";
+
+const file = (name: string) => new URL(`../public/deep/${name}`, import.meta.url), book = (name: string) => { const b = gunzipSync(readFileSync(file(name))); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()) as Record<string, Record<string, unknown>>; };
+
+describe("планета", () => {
+  it("дорога замыкается в круг, вверх — от центра", () => {
+    expect(at(0, 0, 0).distanceTo(at(ROUND, 0, 0))).toBeLessThan(1e-6); expect(at(120, 7, 3).length()).toBeCloseTo(R + 3, 6);
+    const m = basis(90, 5, 0.4, new T.Matrix4()); expect(m.determinant()).toBeCloseTo(1, 6); expect(new T.Vector3().setFromMatrixColumn(m, 1).distanceTo(at(90, 5, 0).normalize())).toBeLessThan(1e-6);
+  });
+  it("солнце по азимуту 0 — впереди, по 90 — справа", () => { const m = basis(50, 0, 0, new T.Matrix4()).invert(); expect(heading(50, 0, 0).transformDirection(m).z).toBeCloseTo(-1, 6); expect(heading(50, 90, 0).transformDirection(m).x).toBeCloseTo(1, 6); });
+  it("участки идут без пропусков вокруг всей планеты", () => { MOODS.forEach((m, i) => expect(m.from).toBeCloseTo(i ? MOODS[i - 1].to : 0, 3)); expect(MOODS[MOODS.length - 1].to).toBeCloseTo(ROUND, 2); expect(MOODS[MOODS.length - 1].night).toBe(1); });
+});
+
+describe("рассказ", () => {
+  const x = KEYS.map((k) => k.t), pose = script(), end = leg("finale") + 1;
+  it("точки стоят по порядку, главы длиннее экрана", () => { for (let i = 1; i < x.length; i++) expect(x[i], `точка ${i}`).toBeGreaterThan(x[i - 1]); for (const [name, n] of LEGS) if (name !== "plan") expect(n, name).toBeGreaterThan(1.3); expect(ORDER.slice(-2)).toEqual(["rsvp", "finale"]); });
+  it("машина не катится назад, камера не скачет", () => {
+    let was = pose(0); const step = 0.01;
+    for (let t = step; t <= end; t += step) { const p = pose(t); expect(p.s, `место ${t.toFixed(2)}`).toBeGreaterThanOrEqual(was.s - 1e-9); if (p.space < 0.05) { expect(Math.hypot(...p.eye.map((v, i) => v - was.eye[i])), `камера ${t.toFixed(2)}`).toBeLessThan(0.9); expect(p.eye[1], `высота ${t.toFixed(2)}`).toBeGreaterThan(1.2); } was = p; }
+  });
+  it("каждая страна встречает гостя на своём участке", () => { for (const name of ["kg", "ru", "kz", "uz", "tr", "en"] as const) { const m = MOODS.find((q) => q.name === name)!, s = pose(leg(name) + 0.55).s; expect(s, name).toBeGreaterThan(m.from); expect(s, name).toBeLessThan(m.to); } expect(pose(leg("dress") + 0.5).s).toBeGreaterThan(from("atelier")); expect(pose(leg("place") + 0.5).s).toBeGreaterThan(from("palace")); });
+  it("пока гость читает, машина почти стоит", () => { for (const name of ["date", "count", "dress", "place", "uz", "en"] as const) expect(pose(leg(name) + 0.7).s - pose(leg(name) + 0.4).s, name).toBeLessThan(9); });
+  it("в финале видна вся планета", () => { const p = pose(leg("finale") + 0.5); expect(p.space).toBe(1); expect(p.eye[1]).toBeGreaterThan(300); });
+  it("кривая не перелетает точки", () => { const f = line([0, 1, 2, 3], [0, 5, 5, 9]); for (let v = 0; v <= 3; v += 0.05) { expect(f(v)).toBeGreaterThanOrEqual(-1e-9); expect(f(v)).toBeLessThanOrEqual(9 + 1e-9); if (v >= 1 && v <= 2) expect(f(v)).toBeCloseTo(5, 6); } });
+  it("фильм идёт только вперёд и доходит до финала", () => { const t = CUT.map(([n, u]) => leg(n) + u); for (let i = 1; i < t.length; i++) expect(t[i], `кадр ${i}`).toBeGreaterThan(t[i - 1]); expect(CUT[CUT.length - 1][0]).toBe("finale"); });
+});
+
+describe("файлы сцены", () => {
+  it("у каждого участка есть модель и карты света для полного и среднего качества", () => { for (const m of MOODS) for (const end of [".bin", "-s.webp", "-g.webp", "-s-m.webp", "-g-m.webp"]) expect(existsSync(file(m.name + end)), m.name + end).toBe(true); });
+  it("общие файлы на месте", () => { for (const f of ["cabin.bin", "cabin.webp", "cabin-b.webp", "car.bin", "props.bin", "clouds.bin", "flora.bin", "globe.bin", "tiles.webp", "tiles-m.webp", "detail.webp", "poster.webp"]) expect(existsSync(file(f)), f).toBe(true); });
+  it("вся планета собрана: земля каждого участка с ночным и дневным цветом", () => { const b = book("globe.bin"); for (const m of MOODS) for (const k of ["c", "d", "n"]) expect(b[`earth-${m.name}`]?.[k], `${m.name}.${k}`).toBeTruthy(); expect(b.cap0 && b.cap1 && b.trees && b.glows).toBeTruthy(); });
+});

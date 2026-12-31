@@ -25,8 +25,16 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
   const words = async (w: Words) => {
     const text = w.names.join("") + "&", face = w.script ? "'Great Vibes'" : "Forum";
     await Promise.all([document.fonts.load(`100px ${face}`, text), document.fonts.load("100px Forum", w.places.flat().join("") + "0123456789.")]).catch(() => {});
-    live.speak({ names: w.names, date: w.date, font: `400 % ${w.script ? face : "Forum"}`, left: [], places: w.places });
+    live.speak({ names: w.names, date: w.date, font: `400 % ${w.script ? face : "Forum"}`, left: [], places: w.places }); squeeze();
   };
+  /** Длинные имена остаются в одной строке: буквы уменьшаются, пока строка не поместится. */
+  function squeeze() {
+    for (const e of $$("#finale strong, #letter .sig, .arrived")) {
+      e.style.setProperty("--fs", ""); e.style.width = "max-content"; const own = e.offsetWidth, base = getComputedStyle(e).getPropertyValue("--fs"); e.style.width = "";
+      const box = e.parentElement!, look = getComputedStyle(box), wide = Math.min(view.w * 0.9, box.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight));
+      if (wide > 0 && own > wide) e.style.setProperty("--fs", `calc(${base} * ${(wide / own).toFixed(3)})`);
+    }
+  }
 
   // ————— главы —————
   type Leg = { el: HTMLElement; name: string; top: number; size: number; up: boolean; show: [number, number] };
@@ -48,9 +56,9 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
     $("#hero").remove(); $("#route").remove(); $("#finale > img").remove(); $("#rsvp .stars").remove(); made[0].s.id = "hero"; made.forEach(({ s }) => main.insertBefore(s, rsvp));
     $("#finale .bye").append(button("film-again", "movie")); rsvp.dataset.leg = "rsvp"; $("#finale").dataset.leg = "finale";
     for (const { s, name } of made) legs.push({ el: s, name, top: 0, size: 1, up: false, show: SHOW[name] ?? WORLD });
-    for (const name of ["rsvp", "finale"]) legs.push({ el: $("#" + name), name, top: 0, size: 1, up: false, show: [-9, 9] });
+    for (const name of ["rsvp", "finale"]) legs.push({ el: $("#" + name), name, top: 0, size: 1, up: false, show: name === "finale" ? [-0.09, 9] : [-9, 9] });
     untrack(); legs.forEach((l) => track(l.el, () => {}));
-    onMeasure(() => { legs.forEach((l, i) => { l.top = tops[i] = l.el.getBoundingClientRect().top + scrollY; l.size = sizes[i] = l.el.offsetHeight; }); live.resize(); });
+    onMeasure(() => { legs.forEach((l, i) => { l.top = tops[i] = l.el.getBoundingClientRect().top + scrollY; l.size = sizes[i] = l.el.offsetHeight; }); live.resize(); squeeze(); });
     onTick(step); twirl();
   }
   function head(key: string) { const h = document.createElement("h2"); h.dataset.t = key; return h; }

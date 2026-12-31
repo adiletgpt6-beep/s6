@@ -17,7 +17,8 @@ export async function space(o: { base: string; signal?: AbortSignal; props: Pack
   // Цвет запечён с огнями и ровным ночным небом. Луну, а потом и рассвет добавляет этот шейдер: свет всегда слева сверху от зрителя, как планету ни крути.
   const skin = (smooth: boolean) => new T.ShaderMaterial({ uniforms: { ...light, key }, vertexShader: `attribute vec3 c,d;${smooth ? "attribute vec3 n;" : ""}varying vec3 C,O,W,N;void main(){C=c;O=d;N=${smooth ? "(n*255.-128.)/127." : "vec3(0.)"};vec4 w=modelMatrix*vec4(position,1.);W=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`, fragmentShader: `varying vec3 C,O,W,N;uniform vec3 key;${GLSL}
 void main(){
- vec3 o=normalize(W),v=normalize(cameraPosition-W),n=${smooth ? "normalize(N)" : "normalize(cross(dFdx(W),dFdy(W)))"};${smooth ? "" : "if(dot(n,v)<0.)n=-n;"}
+ // Склоны гор гранёные, как и деревья; поля и море гладкие.
+ vec3 o=normalize(W),v=normalize(cameraPosition-W),n=normalize(cross(dFdx(W),dFdy(W)));if(dot(n,v)<0.)n=-n;${smooth ? "vec3 even=normalize(N);n=normalize(mix(even,n,.8*smoothstep(.06,.26,1.-dot(even,o))));" : ""}
  vec3 c=pow(C,vec3(2.2));float ball=dot(o,key),lit=smoothstep(-.12,.95,dot(n,key))*smoothstep(-.35,.25,ball);
  // Дневной цвет запечён отдельно: в нём нет ни ночного неба, ни фонарей.
  vec3 own=pow(O,vec3(2.2));own=max(vec3(0.),mix(vec3(dot(own,vec3(.3,.59,.11))),own,1.12));

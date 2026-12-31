@@ -9,7 +9,8 @@
     "build": "vite build",
     "check": "npm run typecheck && npm test && npm run build",
     "preview": "vite preview --port 4173",
-    "e2e": "node scripts/e2e.cjs"
+    "e2e": "node scripts/e2e.cjs",
+    "e2e:deep": "node scripts/e2e-deep.cjs"
   },
   "devDependencies": {
     "@types/three": "^0.187.0",

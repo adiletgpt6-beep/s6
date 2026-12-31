@@ -30,10 +30,11 @@ def relief(s, x):
     # Озёра и река.
     for a, b, r in ((57, 33, 6.5), (20, -37, 7.5), (187, -34, 6.5), (322, 35, 6.5), (262, -39, 5.5), (392, 40, 7.5), (214, 37, 6)):
         q = np.exp(-((land.gap(s, a) / r) ** 2 + ((x - b) / (r * 0.8)) ** 2) ** 1.7 * (1 + 0.5 * land.ring(s, x, 6, 2, a))); h = h * (1 - q) - 0.9 * q
-    h = h + sum(land.peak(s, x, a, b, k, r, a + b) for a, b, k, r in PEAKS) * side
+    # Вершины не складываются в плато: каждая гора стоит отдельно.
+    m = np.max([land.peak(s, x, a, b, k, r, a + b, 1.15, 0.7) for a, b, k, r in PEAKS], 0) * side; dry = np.maximum(h, 0); h = h + np.maximum(0, m - dry) + 0.18 * np.minimum(dry, m)
     h = h + IN(s, "tr") * side * 1.6 * np.abs(land.ring(s, x, 5, 3, 15))
     # Большие горы ниже и острее: рёбра и ущелья видны из космоса.
-    h = np.where(h > 9, 9 + (h - 9) * 0.55, h); big = smooth(2.5, 7.5, h) * side * (1 - IN(s, "tr"))
+    h = np.where(h > 11, 11 + (h - 11) * 0.6, h); big = smooth(2.5, 7.5, h) * side * (1 - IN(s, "tr"))
     h = h + big * h * (0.26 * (1 - 3.2 * np.abs(land.ring(s, x, 7, 2, 31))) + 0.15 * (1 - 3.2 * np.abs(land.ring(s, x, 3.4, 2, 57))))
     # Канал уходит в поля извилистой рекой.
     r = np.maximum(0, ax - 22); bed = np.abs(land.gap(s, 186 + np.sign(x) * 1.5 + 5.5 * np.sin(r * 0.13 + (x > 0) * 0.9) * smooth(24, 36, ax))) - (5.6 - 2.9 * smooth(24, 44, ax)); river = smooth(0.8, -0.8, bed) * smooth(70, 62, ax) * smooth(18, 26, ax)
@@ -63,9 +64,9 @@ def tint(s, x, h):
     # Леса темнее, скалы серые и крутые, вершины и полюса белые.
     c = lay(c, smooth(0.10, 0.34, wood(s, x)) * side * smooth(0.0, 0.3, h) * 0.55, "#3f7038")
     n2 = land.ring(s, x, 2.6, 3, 8); high = IN(s, "kg", 20); steep = np.hypot(relief(s + 0.7, x) - relief(s - 0.7, x), relief(s, x + 0.7) - relief(s, x - 0.7)) / 1.4
-    rock = np.maximum(smooth(2.6 + 1.6 * high, 4.4 + 2.2 * high, h + 1.4 * n2), smooth(0.95, 1.5, steep) * smooth(1.6, 3.0, h)) * side * (1 - IN(s, "tr"))
-    c = lay(c, rock, mixc_("#a39c9e", "#6d7186", np.clip(0.5 + 1.2 * n2 + 0.3 * (steep - 1), 0, 1)))
-    c = lay(c, smooth(4.6 + 2.6 * high, 6.2 + 3.0 * high, h + 1.8 * n2) * smooth(2.7, 1.7, steep) * side * (1 - IN(s, "tr")), "#ffffff"); c = lay(c, smooth(66, 80, ax + 6 * land.ring(s, x, 9, 3, 2)), "#f1f6ff")
+    rock = np.maximum(smooth(2.6 + 1.9 * high, 4.4 + 2.8 * high, h + 1.6 * n2), smooth(0.95, 1.5, steep) * smooth(1.6, 3.0, h)) * side * (1 - IN(s, "tr"))
+    c = lay(c, rock, mixc_("#9a8d88", "#4f536b", np.clip(0.45 + 1.3 * n2 + 0.42 * (steep - 1), 0, 1)))
+    c = lay(c, smooth(4.8 + 3.9 * high, 6.0 + 4.6 * high, h + 2.2 * n2) * smooth(2.3, 1.3, steep) * side * (1 - IN(s, "tr")), "#ffffff"); c = lay(c, smooth(66, 80, ax + 6 * land.ring(s, x, 9, 3, 2)), "#f1f6ff")
     # Берег и вода.
     c = lay(c, smooth(0.42, 0.12, h) * side * smooth(74, 66, ax), "#efdcae"); wet = np.maximum(smooth(-0.12, -0.34, h) * np.maximum(side, IN(s, "sea")), smooth(-0.31, -0.42, h))
     return lay(c, wet, mixc_("#39a9c9", "#0f4f96", smooth(-0.3, -1.3, h)))
@@ -79,11 +80,19 @@ level = lambda s, x: np.where((land.win(s, 180, 192, 0.02) > 0.5) & (np.abs(x) <
 
 def corner_bake(o, samples):
     me = o.data
+    old = me.color_attributes.get("bake")
+    if old: me.color_attributes.remove(old)
     me.color_attributes.active_color = me.color_attributes.new("bake", "FLOAT_COLOR", "CORNER")
     s = bpy.context.scene; s.cycles.samples = samples; s.render.bake.target = "VERTEX_COLORS"
     activate(o); bpy.ops.object.bake(type="COMBINED")
     c = np.empty(len(me.loops) * 4, np.float32); me.color_attributes["bake"].data.foreach_get("color", c)
     return c.reshape(-1, 4)[:, :3]
+
+
+def warm(c):
+    """Зелень под лампой уходит в янтарь, ночная трава остаётся как есть."""
+    c = np.array(c); r, g, b = c[:, 0], c[:, 1], c[:, 2]; k = smooth(0.40, 0.80, (g - b) / (g + 1e-4)) * smooth(0.015, 0.08, g)
+    c[:, 1] = g * (1 - 0.24 * k); c[:, 0] = r + 0.12 * k * g; return c
 
 
 def flat_mesh(o, c, day, normals=False):
@@ -92,7 +101,7 @@ def flat_mesh(o, c, day, normals=False):
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
     lv = np.empty(len(me.loops), np.int32); me.loops.foreach_get("vertex_index", lv)
     t = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get("loops", t)
-    see = lambda c, d: (np.concatenate([tone(c, NIGHT["gain"]), np.clip(d, 0, 1) ** (1 / 2.2)], 1) * 255 + 0.5).astype(int)
+    see = lambda c, d: (np.concatenate([tone(warm(c), NIGHT["gain"]), np.clip(d, 0, 1) ** (1 / 2.2)], 1) * 255 + 0.5).astype(int)
     if normals:
         # Земля гладкая: свет усредняется в точке, рёбра не видны.
         both = np.concatenate([c, day], 1); s = np.zeros((len(co), 6)); n = np.zeros(len(co)); np.add.at(s, lv, both); np.add.at(n, lv, 1); s /= np.maximum(n, 1)[:, None]
@@ -143,7 +152,7 @@ MANY = {"kz": 60, "tr": 40, "sea": 70, "kg": 190, "ru": 190}
 
 def settle(p, q):
     """Расставляет деревни и лес на боках участка."""
-    parts, homes = [], []; n, kinds = FOLK[p.name]
+    parts, homes, p.yards = [], [], []; n, kinds = FOLK[p.name]
     def put(kind, y, x, turn, k):
         z = float(relief(p.s0 + y, x)) if kind != "boat" else WATER - 0.05
         list_, top = hut(kind, q)
@@ -158,7 +167,7 @@ def settle(p, q):
         for k in range(m):
             a = a0 + k * TAU / m; r = q.uniform(2.6, 4.0); y, x = yc + r * math.sin(a), xc + r * math.cos(a)
             if 1 < y < p.L - 1 and float(relief(p.s0 + y, x)) > 0.2: put(kinds[k % len(kinds)], y, x, a + math.pi / 2 + q.normal() * 0.25, q.uniform(0.95, 1.25))
-        p.lamp(xc, yc, float(relief(p.s0 + yc, xc)) + 3.2, 620, (1, 0.66, 0.34), 0.5); p.spark(xc, yc, float(relief(p.s0 + yc, xc)) + 1.6, 2.0)
+        p.yards.append((xc, yc)); p.lamp(xc, yc, float(relief(p.s0 + yc, xc)) + 3.2, 560, (1, 0.60, 0.31), 0.5); p.spark(xc, yc, float(relief(p.s0 + yc, xc)) + 1.6, 2.0)
     if p.name == "sea":
         k = 0
         while k < 13:
@@ -231,7 +240,10 @@ def part(name):
     v = np.stack([X, Y, np.maximum(H, level(p.s0 + Y, X))], -1).reshape(-1, 3)
     i, j = np.meshgrid(np.arange(len(xs) - 1), np.arange(ny - 1), indexing="ij"); i, j = i.ravel(), j.ravel()
     f = np.stack([i * ny + j, (i + 1) * ny + j, (i + 1) * ny + j + 1, i * ny + j + 1], 1)
-    earth = bent(obj("earth", (v, f), mat("ground", rough=1.0, attr=True), True, tint(p.s0 + Y.ravel(), X.ravel(), H.ravel())), p.s0)
+    own = tint(p.s0 + Y.ravel(), X.ravel(), H.ravel()); u, w = X.ravel(), Y.ravel()
+    for a, b in p.yards:
+        k = (smooth(6.4, 3.4, np.hypot(u - a, w - b) + 2.6 * land.ring(p.s0 + w, u, 3.0, 2, 23)) * smooth(0.0, 0.2, H.ravel()) * 0.86)[:, None]; own = own * (1 - k) + lin("#e3c99c") * k
+    earth = bent(obj("earth", (v, f), mat("ground", rough=1.0, attr=True), True, own), p.s0)
     # Постройки у дороги: мелочь выбрасываем, остальное упрощаем.
     big = [(v_, f_, m) for v_, f_, m, *_ in p.parts if np.sort(np.ptp(v_, 0))[1] >= 0.30 and not m.name.startswith("deck")]
     town = None
