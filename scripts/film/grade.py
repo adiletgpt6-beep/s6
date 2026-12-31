@@ -108,7 +108,7 @@ def main():
         list(pool.map(job, [(src, n, book, f"{tmp}/{n:03d}.png") for n in want if not os.path.exists(f"{tmp}/{n:03d}.png") or os.path.getmtime(f"{tmp}/{n:03d}.png") < os.path.getmtime(f"{src}/{n:03d}.exr")]))
     if out.endswith(".mp4"):
         size = f"{os.environ['WIDTH']}:-2:flags=lanczos:" if os.environ.get("WIDTH") else ""
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(book["fps"]), "-start_number", str(want[0]), "-i", f"{tmp}/%03d.png", "-frames:v", str(len(want)), "-vf", f"scale={size}out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-profile:v", "high", "-crf", os.environ.get("CRF", "27"), "-x264-params", "aq-mode=3", "-g", "30", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv", "-movflags", "+faststart", "-an", out], check=True); print(out, os.path.getsize(out) // 1024, "КБ")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(book["fps"]), "-start_number", str(want[0]), "-i", f"{tmp}/%03d.png", "-frames:v", str(len(want)), "-vf", f"scale={size}out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-profile:v", "high", "-level:v", "4.0", "-refs", "5", "-crf", os.environ.get("CRF", "28"), "-x264-params", "aq-mode=3", "-g", "30", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv", "-movflags", "+faststart", "-an", out], check=True); print(out, os.path.getsize(out) // 1024, "КБ")
 
 
 if __name__ == "__main__":

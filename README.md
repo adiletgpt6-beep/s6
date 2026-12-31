@@ -68,7 +68,7 @@ python make_globe.py lamps && python make_globe.py part kg && python make_globe.
 cd scripts/film
 python shoot.py КАДРЫ 0-147 768 12                      # кадры фильма, папка с EXR
 python grade.py КАДРЫ ../../public/deep/reel.mp4         # небо, лучи, свечение, вспышка, сборка видео
-WIDTH=576 python grade.py КАДРЫ ../../public/deep/reel-m.mp4   # та же плёнка для медленной сети
+WIDTH=576 CRF=31 python grade.py КАДРЫ ../../public/deep/reel-m.mp4   # та же плёнка для медленной сети
 LAYER=depth python shoot.py ГЛУБИНА 0 1180 4             # обложка: глубина, подвеска, фон под ней и сам кадр
 CROP=0.40,0.60,0.60,0.82 LAYER=charm python shoot.py ПОДВЕСКА 0 1180 256 --fine
 CROP=0.40,0.60,0.60,0.82 LAYER=behind python shoot.py ФОН 0 1180 128 --fine
