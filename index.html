@@ -6,24 +6,28 @@
 <meta name="robots" content="noindex" />
 <meta name="theme-color" content="#a9b6ea" />
 <title>S6 · Үйлөнүү тоюна чакыруу</title>
-<link rel="preload" as="image" href="/media/dash.webp" />
-<link rel="preload" as="image" href="/media/petals.webp" />
+<script>
+/* До первого кадра решаем, какая версия по силам телефону: объёмная или рисованная. */
+(function(d,n){var q=new URLSearchParams(location.search).get("quality"),c=n.connection||{},m=function(s){return matchMedia(s).matches},flat=q==="light"||m("(prefers-reduced-motion: reduce)")||!window.WebGL2RenderingContext||!window.DecompressionStream||!window.Worker||q!=="high"&&q!=="medium"&&(c.saveData||/2g/.test(c.effectiveType||"")||(n.deviceMemory||8)<=2||(n.hardwareConcurrency||8)<=2);
+d.documentElement.classList.add(flat?"flat":"deep");(flat?["/media/dash.webp","/media/petals.webp"]:["/deep/poster.webp"]).forEach(function(u){var l=d.createElement("link");l.rel="preload";l.as="image";l.href=u;d.head.appendChild(l)})})(document,navigator)
+</script>
 <link rel="icon" href="/media/key.webp" />
 </head>
 <body>
 <div id="probe" aria-hidden="true"></div><div id="probe-big" aria-hidden="true"></div>
+<canvas id="deep" class="col" aria-hidden="true"></canvas>
 <div id="app" class="col" inert>
   <main>
     <section id="hero">
       <div class="words"><p class="kicker" data-t="title"></p><h1 tabindex="-1" class="pair"><span data-name="0"></span><em>&amp;</em><span data-name="1"></span></h1><p class="ride" data-t="ride"></p></div>
-      <img class="float b1" src="/media/balloon1.webp" alt="" data-drift=".18" /><img class="float b2" src="/media/balloon2.webp" alt="" data-drift=".3" />
-      <img class="gate" src="/media/gate.webp" alt="" />
+      <img class="float b1" data-now="/media/balloon1.webp" alt="" data-drift=".18" /><img class="float b2" data-now="/media/balloon2.webp" alt="" data-drift=".3" />
+      <img class="gate" data-now="/media/gate.webp" alt="" />
       <div class="cue"><span data-t="scroll"></span><i></i></div>
     </section>
 
     <section id="route">
       <div id="ground" aria-hidden="true"></div>
-      <div id="car" aria-hidden="true"><i class="shade"></i><img src="/media/car1.webp" alt="" class="on" /><img src="/media/car0.webp" alt="" /><img src="/media/car2.webp" alt="" /></div>
+      <div id="car" aria-hidden="true"><i class="shade"></i><img data-now="/media/car1.webp" alt="" class="on" /><img data-now="/media/car0.webp" alt="" /><img data-now="/media/car2.webp" alt="" /></div>
 
       <article id="letter" class="text"><h2 data-greet></h2><p id="invite"></p><p class="sig pair" data-names></p></article>
 
@@ -71,15 +75,15 @@
 <div id="cover" class="col">
   <div class="cabin" aria-hidden="true">
     <svg class="wipers" viewBox="0 0 100 60"><g class="w1"><path d="M0 0V-33"/><path class="blade" d="M0-9V-45"/></g><g class="w2"><path d="M0 0V-33"/><path class="blade" d="M0-9V-45"/></g></svg>
-    <i class="top"></i><i class="mid"></i><i class="low"></i><img class="charm" src="/media/jasmine.webp" alt="" />
+    <i class="top"></i><i class="mid"></i><i class="low"></i><img class="charm" data-now="/media/jasmine.webp" alt="" />
   </div>
   <div class="card"><p class="to" data-greet></p><p class="line" data-t="coverLine"></p></div>
-  <button id="seal"><img src="/media/key.webp" alt="" /><span data-t="tap"></span></button>
+  <button id="seal"><img data-now="/media/key.webp" alt="" /><span data-t="tap"></span></button>
   <button id="skip" data-t="skip"></button>
 </div>
 <nav id="shop" class="col" aria-label="Sakinah" hidden><a><svg viewBox="0 0 24 24" width="15" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="templates"></span></a><a class="buy" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" aria-hidden="true"><path fill="#25d366" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1a17 17 0 0 1-1.8-.7 13.6 13.6 0 0 1-5.2-4.6c-.4-.5-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.3.5-.4.5c-.2.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.2.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.8-.1 1.5Z"/></svg><span data-t="order"></span></a></nav>
 <header class="col"><button id="lang" data-aria="language" aria-haspopup="menu" aria-expanded="false"><span id="lang-now">KY</span></button><div id="langs" role="menu" inert></div>
-  <button id="quality-now" aria-haspopup="true" aria-expanded="false" hidden></button><button id="sound" data-aria="music" aria-pressed="false"><i></i><i></i><i></i><i></i></button><div id="quality" role="radiogroup" data-aria="quality" inert><button type="button" role="radio" data-level="light"></button><button type="button" role="radio" data-level="medium"></button><button type="button" role="radio" data-level="high"></button></div></header>
+  <button id="quality-now" aria-haspopup="true" aria-expanded="false" hidden></button><button id="film" data-aria="pause" aria-pressed="false" hidden><svg class="p0" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><svg class="p1" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6v12M15.500 6v12" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round"/></svg></button><button id="sound" data-aria="music" aria-pressed="false"><i></i><i></i><i></i><i></i></button><div id="quality" role="radiogroup" data-aria="quality" inert><button type="button" role="radio" data-level="light"></button><button type="button" role="radio" data-level="medium"></button><button type="button" role="radio" data-level="high"></button></div></header>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

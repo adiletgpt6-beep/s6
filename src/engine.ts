@@ -13,9 +13,10 @@ const ticks: ((now: number, dt: number) => void)[] = [];
 const measures: (() => void)[] = [];
 let dirty = true, running = false, last = 0, raf = 0;
 
-export function track(selector: string, update: Track["update"]) {
-  tracks.push({ el: $(selector), top: 0, size: 1, near: false, update });
+export function track(target: string | HTMLElement, update: Track["update"]) {
+  tracks.push({ el: typeof target === "string" ? $(target) : target, top: 0, size: 1, near: false, update });
 }
+export const untrack = () => { tracks.length = 0; };
 export const onTick = (f: (now: number, dt: number) => void) => void ticks.push(f);
 export const onMeasure = (f: () => void) => void measures.push(f);
 /**

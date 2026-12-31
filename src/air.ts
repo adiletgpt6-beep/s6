@@ -3,13 +3,13 @@ import type { Level } from "./quality";
 
 // Один холст поверх страницы: лепестки на стекле, ветер, шлейф за машиной, праздничные залпы и золотая пыль ночью.
 type Bit = { x: number; y: number; vx: number; vy: number; a: number; va: number; s: number; k: number; o: number; stuck: boolean; hold: number; fade?: number };
-export const sheet = new Image(); sheet.src = "/media/petals.webp";
+export const sheet = new Image();
 let canvas: HTMLCanvasElement, g: CanvasRenderingContext2D, bits: Bit[] = [], W = 0, H = 0, D = 1, calm = 0, level: Level = "medium", night = 0;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const limit = () => (level === "light" ? 60 : level === "medium" ? 130 : 220);
 
 export function mount() {
-  canvas = $<HTMLCanvasElement>("#air"); g = canvas.getContext("2d")!; size(); addEventListener("resize", size);
+  sheet.src = "/media/petals.webp"; canvas = $<HTMLCanvasElement>("#air"); g = canvas.getContext("2d")!; size(); addEventListener("resize", size);
 }
 export const setup = (l: Level) => { level = l; size(); };
 function size() { const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(devicePixelRatio || 1, level === "light" ? 1 : 2); if (w === W && h === H && d === D && canvas.width > 1) return; const sx = W ? w / W : 1, sy = H ? h / H : 1; for (const b of bits) { b.x *= sx; b.y *= sy; } W = w; H = h; D = d; canvas.width = w * d; canvas.height = h * d; if (glass.on) paint(); }

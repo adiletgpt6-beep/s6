@@ -54,6 +54,10 @@ const table = {
   six: ["Алты өлкө, бир той", "Шесть стран, одна свадьба", "Алты ел, бір той", "Olti mamlakat, bitta to‘y", "Altı ülke, tek düğün", "Six countries, one wedding"],
   dress: ["Дресс-код", "Дресс-код", "Дресс-код", "Dress-kod", "Kıyafet kodu", "Dress code"],
   dressText: ["Сапарыбыздын назик түстөрүндөгү кечки кийим", "Вечерние наряды в мягких оттенках нашего путешествия", "Сапарымыздың нәзік реңктеріндегі кешкі киім", "Safarimizning mayin ranglaridagi oqshom liboslari", "Yolculuğumuzun yumuşak tonlarında gece kıyafetleri", "Evening wear in the soft shades of our journey"],
+  movie: ["Кино катары көрүү", "Смотреть как фильм", "Фильм ретінде көру", "Film kabi ko‘rish", "Film gibi izle", "Watch as a film"],
+  pause: ["Кинону токтотуу же улантуу", "Остановить или продолжить фильм", "Фильмді тоқтату немесе жалғастыру", "Filmni to‘xtatish yoki davom ettirish", "Filmi durdur veya devam et", "Pause or continue the film"],
+  warm: ["Жолго камданып жатабыз…", "Готовимся к дороге…", "Жолға дайындалып жатырмыз…", "Yo‘lga hozirlanyapmiz…", "Yola hazırlanıyoruz…", "Getting ready for the road…"],
+  spin: ["Планетаны айландырыңыз", "Покрутите планету", "Планетаны айналдырыңыз", "Sayyorani aylantiring", "Gezegeni döndürün", "Spin the planet"],
   arrived: ["Биз келдик!", "Мы приехали!", "Біз жеттік!", "Yetib keldik!", "İşte geldik!", "We have arrived!"],
 } satisfies Record<string, [string, string, string, string, string, string]>;
 

@@ -1,0 +1,53 @@
+/* 3D-версия: страница прозрачна, за ней живая сцена. Отзывчивый размер салона --px задан в styles.css: обложка видна раньше этого файла. */
+.deep #app{background:none;z-index:2}.deep.locked #app{visibility:hidden}
+.deep .leg{height:calc(var(--n)*var(--vh)*100);pointer-events:none}
+.run{position:absolute;inset:0 0 calc(var(--vh)*-100)}.hold{position:sticky;top:0;height:calc(var(--vh)*100);overflow:clip}
+/* Текст не гаснет от прокрутки: он либо читается, либо убран — где бы гость ни остановился. */
+.panel{position:absolute;left:5rem;right:5rem;top:calc(74px + env(safe-area-inset-top));text-align:center;opacity:0;visibility:hidden;translate:0 5rem;transition:opacity .45s,translate .6s cubic-bezier(.3,0,.5,1),visibility 0s .5s}
+.up .panel{opacity:1;visibility:visible;translate:none;transition:opacity .7s .08s,translate .9s .08s cubic-bezier(.2,.8,.3,1)}.up .panel :is(a,button){pointer-events:auto}
+.panel .text{opacity:1;translate:none}.leg:is(#hero) .panel{transition-delay:0s}
+.deep .leg :is(#letter,#count,#plan-title,.text){position:static}
+
+/* Первый кадр: имена уже стоят в небе золотом, на странице остаются подпись и кнопка */
+.deep #hero{height:calc(var(--n)*var(--vh)*100);background:none}.deep #hero:after{content:none}
+.deep #hero .panel{inset:0;left:0;right:0;translate:none}.deep.locked #hero .panel{opacity:0}
+.deep #hero .kicker{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:62px;right:62px;height:46px;display:flex;align-items:center;justify-content:center;font-size:3.5rem;line-height:1.15;letter-spacing:.06em;color:#fff;text-shadow:0 0 .3rem #1b4f9455,0 .2rem 1.6rem #1b4f94}
+.deep #hero h1{position:absolute;inset:14% 10% auto;height:22%;overflow:hidden;opacity:0}
+.reel{display:inline-flex;align-items:center;gap:2.2rem;min-height:50px;padding:0 5.4rem 0 1.6rem;border-radius:99px;font-size:4.5rem;color:#2b2110;background:linear-gradient(100deg,#fff6df,#ffe1a0 55%,#f3c566);box-shadow:0 1rem 3.4rem #1a120833,inset 0 0 0 1px #fff8e6}.reel:active{scale:.97}
+.reel i{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#fff3dc;background:var(--green)}.reel svg{width:20px;margin-left:2px}.reel i:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px var(--green);animation:ring 2.4s infinite}
+#film-play{position:absolute;left:50%;translate:-50%;bottom:calc(var(--vh)*2.4 + 34px + env(safe-area-inset-bottom));white-space:nowrap}.demo #film-play{bottom:calc(74px + 34px + env(safe-area-inset-bottom))}
+.deep .cue{bottom:calc(var(--vh)*1.4 + env(safe-area-inset-bottom));font-size:3.4rem;transition-delay:.6s}.deep.demo .cue{bottom:calc(70px + env(safe-area-inset-bottom))}.deep .cue span{padding:0;background:none;box-shadow:none;color:#fff;text-shadow:0 0 .6rem #2b2110,0 .1rem 1.4rem #2b2110}.deep .cue i{display:none}
+.calm #film-play,.calm #film-again{display:none}
+
+/* Письмо */
+.leg[data-leg=letter] .panel{left:6rem;right:6rem;padding:8rem 6rem 7rem;background:linear-gradient(130deg,#fffcf4f5,#fcf1dcf5);border-radius:2rem;box-shadow:0 2.4rem 7rem #1f3f6e3d;transform-origin:50% 0;transform:perspective(180rem) rotateX(-50deg);transition:opacity .45s,transform .7s,translate .6s,visibility 0s .7s}
+.leg[data-leg=letter] .panel:before{content:"";position:absolute;inset:1.8rem;border:1px solid #b98a3c88;border-radius:1.2rem;pointer-events:none}.leg[data-leg=letter].up .panel{transform:none;transition:opacity .4s,transform 1.1s cubic-bezier(.2,1.3,.4,1),translate .9s}
+.deep #letter h2{font-size:7.8rem}.deep #letter p{margin-top:2.6rem;font-size:4.5rem}.deep #letter .sig{--fs:11.5rem;margin-top:2.2rem;font-size:var(--fs)}.deep #letter.long p:not(.sig){font-size:4.1rem;line-height:1.4}
+
+/* Дата, отсчёт, заголовок программы: подписи в небе */
+.leg[data-leg=date] .panel{top:auto;bottom:calc(var(--vh)*33)}.leg[data-leg=date] p{display:inline-block;padding:2rem 6rem 2.3rem;border-radius:99px;background:#fffaf0f2;box-shadow:0 1.2rem 4rem #1f3f6e3d,inset 0 0 0 1px #d9b46a,inset 0 0 0 .9rem #fffaf0,inset 0 0 0 1rem #d9b46a55;font-size:4.9rem;color:var(--green)}.leg[data-leg=date] strong{position:absolute;opacity:0}
+.deep #count{width:auto}.deep #count h2,.deep #plan-title,.leg[data-leg=dress] h2{font-size:9.4rem;line-height:1.08;color:#1d3a5e;text-shadow:0 0 2.4rem #fff,0 0 6rem #fff}.deep #count :is(strong,small,.hms){position:absolute;opacity:0;pointer-events:none}
+.deep #save{margin-top:2.4rem;padding:0 5.4rem;min-height:46px;border-radius:99px;text-decoration:none;font-size:4.3rem;background:#fffaf0f2;box-shadow:0 1rem 3rem #1f3f6e33,inset 0 0 0 1px #d9b46a}
+.deep #plan-title{font-size:11rem}
+
+/* Билет программы с печатью страны */
+.deep .ticket{--cut:58rem;position:relative;display:flex;align-items:center;min-height:30rem;text-align:center;filter:drop-shadow(0 1.6rem 3rem #1c21474d);transform-origin:50% -6rem;transform:perspective(170rem) rotateX(64deg);transition:transform .6s}.up .ticket{transform:none;transition:transform 1.2s cubic-bezier(.2,1.5,.4,1)}
+.ticket:before{content:"";position:absolute;inset:0;border-radius:2.4rem;background:linear-gradient(120deg,#fffcf3,#fbecd0);-webkit-mask:radial-gradient(circle 2.6rem at var(--cut) 0,#0000 96%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle 2.6rem at var(--cut) 100%,#0000 96%,#000) 0 100%/100% 51% no-repeat;mask:radial-gradient(circle 2.6rem at var(--cut) 0,#0000 96%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle 2.6rem at var(--cut) 100%,#0000 96%,#000) 0 100%/100% 51% no-repeat}
+.ticket:after{content:"";position:absolute;left:var(--cut);top:4.4rem;bottom:4.4rem;border-left:.7rem dotted #c9a45a99;translate:-50%}
+.ticket p{position:relative;width:var(--cut);padding:3rem 3.6rem 3.2rem 4rem;display:flex;flex-direction:column;align-items:center;font-size:4.7rem;line-height:1.2;color:var(--ink)}.ticket time{font:400 11.4rem/1 var(--head);color:var(--green);margin-bottom:1rem}.ticket p>span:only-child{font:400 6.4rem/1.15 var(--head);color:var(--green)}
+.deep .ticket .stamp{position:relative;left:auto;top:auto;flex:1;width:auto;margin:0 2.4rem 0 3rem;transition:transform .34s .45s cubic-bezier(.6,0,.9,.6),opacity .14s .45s}.deep .ticket .stamp.hit{transform:rotate(-11deg)}
+
+/* Ателье и дворец — вечер, поэтому тексты на бумаге */
+.leg[data-leg=dress] .panel,.leg[data-leg=place] .panel{left:7rem;right:7rem;padding:5.6rem 5rem 5.4rem;background:linear-gradient(130deg,#fffcf4f2,#fcefd8f2);border-radius:2rem;box-shadow:0 2.4rem 8rem #070a2499}.leg[data-leg=dress] .panel:before,.leg[data-leg=place] .panel:before{content:"";position:absolute;inset:1.6rem;border:1px solid #b98a3c77;border-radius:1.2rem;pointer-events:none}
+.leg[data-leg=dress] h2{font-size:8.4rem;color:var(--green);text-shadow:none}.leg[data-leg=dress] .text p{margin-top:1.4rem;font-size:4.4rem;line-height:1.34}.deep #palette{margin-top:2.4rem}.deep #palette li{width:9.6rem;height:9.6rem}
+.deep .leg .arrived{--fs:10rem;font:400 var(--fs)/1.1 var(--script);color:var(--rose)}.leg[data-leg=place] small{display:block;margin-top:1rem;font-size:4rem;color:var(--soft)}.leg[data-leg=place] h3{font-size:9.6rem;line-height:1.1;color:var(--green)}.leg[data-leg=place] .text p:not(.arrived){margin:.6rem 0 2.8rem;font-size:4.3rem}
+
+/* Анкета и финал над планетой */
+.deep #rsvp{background:none;padding:calc(var(--vh)*62) 5rem calc(var(--vh)*24)}.deep #letter-card{box-shadow:0 3rem 12rem #03061fcc}
+.deep #finale{height:calc(var(--vh)*100);background:none;touch-action:pan-y;cursor:grab}
+.deep .bye{left:4rem;right:4rem;top:calc(70px + env(safe-area-inset-top));bottom:calc(var(--vh)*3 + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;pointer-events:none;text-shadow:0 0 3rem #0b0f33,0 .2rem 1rem #0b0f33}.deep.demo .bye{bottom:calc(76px + env(safe-area-inset-bottom))}.bye .reel{pointer-events:auto}
+.deep .bye p{order:3;margin-top:auto;font-size:6.4rem;font-family:var(--head)}.deep .bye strong{--fs:15rem;order:1;line-height:1.15}.deep .bye>span{order:2}.deep .bye .reel{order:4;margin-top:2.4rem;text-shadow:none}
+
+/* Пульт фильма рядом с музыкой */
+#film{position:absolute;right:calc(4rem + 54px);display:grid;place-items:center}#film svg{width:20px}#film .p1,#film[aria-pressed=true] .p0{display:none}#film[aria-pressed=true] .p1{display:block}
+[data-film=play] #film-play{opacity:0;pointer-events:none}

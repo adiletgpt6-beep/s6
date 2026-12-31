@@ -3,7 +3,7 @@ import "@fontsource/forum/400.css";
 import "@fontsource/literata/400.css";
 import "@fontsource/literata/400-italic.css";
 import "./styles.css";
-import { LANGS, LANG_NAMES, isLang, latin, wedding, type Lang } from "./config";
+import { LANGS, LANG_NAMES, isLang, latin, wedding, worlds, type Lang } from "./config";
 import { dayMonth, deadline, local, t, weekday, type Key } from "./i18n";
 import { $, $$, measure, start, track, view } from "./engine";
 import { calm, device, isLevel, pick, type Level } from "./quality";
@@ -15,10 +15,14 @@ import * as music from "./music";
 import * as opening from "./opening";
 import * as rsvp from "./rsvp";
 import * as shop from "./order";
+import type { Deep } from "./deep/page";
 
 const params = new URLSearchParams(location.search), manual = params.get("mode") === "manual", guest = readGuest(params);
 const store = (k: string, v?: string) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* приватный режим */ } return null; };
 let lang: Lang = "ky", chosen = false, custom: Record<string, unknown> = {}, order: Lang[] = [...LANGS], level: Level = "medium", forced: Level | null = null, stage: "cover" | "opening" | "open" = "cover";
+/** Объёмная версия (deep) или рисованная (flat): выбирает строка в начале index.html, а при любом сбое остаётся рисованная. */
+const root = document.documentElement, flat = () => root.classList.contains("flat"), HAND = /[өүңқғұһәіӘІӨҮҢҚҒҰҺ]/, two = (n: number) => String(n).padStart(2, "0");
+let deep: Deep | null = null, coming: Promise<Deep> | null = null, halt: AbortController | null = null;
 
 {
   const q = params.get("lang"), saved = store("s6-lang");
@@ -38,7 +42,7 @@ function speak() {
   // Буквы имени не рвём на части: у рукописного шрифта соединения идут внутри слова.
   $$("[data-name]").forEach((e) => { e.textContent = names[+e.dataset.name!]; });
   // В рукописном шрифте нет ө, ү, ң, қ и других: такие слова целиком идут шрифтом заголовков.
-  $$(".pair").forEach((e) => e.classList.toggle("plain", /[өүңқғұһәіӘІӨҮҢҚҒҰҺ]/.test(e.textContent!)));
+  $$(".pair").forEach((e) => e.classList.toggle("plain", HAND.test(e.textContent!)));
   $$("[data-greet]").forEach((e) => { e.textContent = greeting(guest, lang); });
   $$("[data-venue]").forEach((e) => { e.textContent = `«${venue}»`; });
   $$("[data-date]").forEach((e) => { e.textContent = `${dayMonth(lang)} ${d.getUTCFullYear()}`; });
@@ -53,14 +57,16 @@ function speak() {
   $("#lang-now").textContent = lang.toUpperCase();
   $$("#langs button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.lang === lang)));
   paintQuality(); rsvp.speak(lang); if (document.querySelector("#shop")) shop.speak(lang);
+  void deep?.words({ names, date: [`${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`, String(d.getUTCFullYear())], script: !HAND.test(names.join("")), places: worlds.map((w) => [w.hello, w.place]) }); tick();
 }
 function tick() {
   const s = Math.max(0, Math.floor((+new Date(wedding.date) - Date.now()) / 1000)), v = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
-  $$("[data-n]").forEach((e, i) => { const x = i ? String(v[i]).padStart(2, "0") : String(v[i]); if (e.textContent !== x) e.textContent = x; });
+  const shown = v.map((n, i) => (i ? two(n) : String(n))); $$("[data-n]").forEach((e) => { const x = shown[+e.dataset.n!]; if (e.textContent !== x) e.textContent = x; });
+  deep?.count(shown, t(lang, "units").split("|"));
 }
 function paintQuality() {
   if (!manual) return;
-  const names = t(lang, "levels").split("|"), now = stage === "cover" ? forced ?? pick(device()) : level;
+  const names = t(lang, "levels").split("|"), now = stage === "cover" ? forced ?? (flat() ? "light" : pick(device())) : level;
   $$("#quality button").forEach((b, i) => { const mine = b.dataset.level === now; b.textContent = names[i]; b.setAttribute("aria-checked", String(mine)); if (mine) $("#quality-now").textContent = `${t(lang, "quality")}: ${names[i]}`; });
 }
 function menu() {
@@ -83,12 +89,49 @@ function menu() {
   }
 }
 
+/** Рисованная обложка: её картинки не тратят трафик, пока работает объёмная. */
+function painted() { $$<HTMLImageElement>("img[data-now]").forEach((i) => { i.src = i.dataset.now!; i.removeAttribute("data-now"); }); air.mount(); if (!calm()) opening.fit(); }
+/** Объёмная сцена не загрузилась или не по силам телефону: остаётся рисованная версия с теми же данными. */
+function flatten(why: unknown) {
+  if (flat()) return;
+  console.warn("рисованная версия:", why); halt?.abort(); deep?.dispose(); deep = null;
+  root.classList.remove("deep", "live"); root.classList.add("flat"); measure(); painted(); paintQuality();
+}
+function raise() {
+  halt = new AbortController(); const signal = halt.signal;
+  coming = import("./deep/page").then((m) => m.raise({ signal, high: () => (forced ?? pick(device())) === "high" }));
+  coming.then((d) => {
+    // Скорость сети теперь измерена: по медленной лучше сразу показать лёгкую версию.
+    if (stage === "cover" && !forced && pick(device()) === "light") return flatten("медленная сеть");
+    deep = d; speak(); d.colours(); d.load.catch((e) => { if (stage === "cover") flatten(e); });
+  }, (e) => { if (stage === "cover") flatten(e); });
+}
+/** Ключ повёрнут: мотор, щётки и полёт сквозь стекло. Ложь — сцена не успела, открываемся рисованной. */
+async function fly() {
+  const box = $("#cover"), label = $("#seal span"), warm = setTimeout(() => { label.dataset.t = "warm"; label.textContent = t(lang, "warm"); box.classList.add("warm"); }, 900);
+  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("сцена не успела")), 16000)); late.catch(() => {}); box.classList.add("turned");
+  try {
+    const d = deep ?? await Promise.race([coming!, late]); d.turn(); await Promise.race([d.load, late]); if (flat()) throw new Error("сбой сцены");
+    clearTimeout(warm); box.classList.remove("warm"); box.classList.add("going"); $("#skip").addEventListener("click", d.skip, { once: true });
+    level = forced ?? pick(device()); if (level === "light") level = "medium"; root.dataset.level = level; paintQuality();
+    d.assemble(); speak();
+    d.follow({
+      fly: (fast) => { box.classList.add("through"); box.classList.toggle("fast", fast); },
+      land: () => { reveal(); box.remove(); d.film(); air.mount(); air.setup(level); },
+    });
+    start(); return true;
+  } catch (e) {
+    clearTimeout(warm); label.dataset.t = "tap"; box.classList.remove("turned", "warm", "going"); flatten(e); speak(); return false;
+  }
+}
+
 /** Рисунки на пути загружаются, пока гость ещё за рулём; на слабом телефоне — уменьшенные. */
 function pictures() { $$<HTMLImageElement>("img[data-src]").forEach((i) => { i.decoding = "async"; i.src = level === "light" ? i.dataset.src!.replace(/(kg|ru|kz|uz|tr|en|shop|palace|night|bridge)\.webp$/, "$1-s.webp") : i.dataset.src!; i.removeAttribute("data-src"); }); }
-function open() {
+async function open() {
   if (stage !== "cover") return;
-  stage = "opening"; level = forced ?? pick(device()); document.documentElement.dataset.level = level; paintQuality();
-  admin.track("open"); music.begin(); navigator.vibrate?.([14, 60, 30]);
+  stage = "opening"; admin.track("open"); music.begin(); navigator.vibrate?.([14, 60, 30]);
+  if (!flat() && await fly()) return;
+  level = forced ?? pick(device()); root.dataset.level = level; paintQuality();
   air.setup(level); start(); pictures();
   const box = $("#cover");
   const inside = (fast: boolean) => {
@@ -99,16 +142,17 @@ function open() {
   opening.play(inside);
 }
 function reveal() {
-  stage = "open"; document.documentElement.classList.remove("locked"); document.documentElement.classList.add("opened"); scrollTo(0, 0);
-  $("#app").inert = false; journey.mount(level); air.awake(); measure(); $("#hero h1").focus({ preventScroll: true });
+  stage = "open"; root.classList.remove("locked"); root.classList.add("opened"); scrollTo(0, 0);
+  $("#app").inert = false; if (flat()) { journey.mount(level); air.awake(); } measure(); $("#hero h1").focus({ preventScroll: true });
 }
 
-document.documentElement.classList.add("locked"); if (calm()) document.documentElement.classList.add("calm");
+root.classList.add("locked"); if (calm()) root.classList.add("calm");
 history.scrollRestoration = "manual";
 for (const id of ["hero", "route", "rsvp", "finale"]) track("#" + id, () => {});
-measure(); air.mount(); if (!calm()) { opening.fit(); addEventListener("resize", () => { if (stage === "cover") { measure(); opening.fit(); } }); }
+measure(); if (flat()) painted(); else raise();
+addEventListener("resize", () => { if (stage === "cover") { measure(); if (flat() && !calm()) opening.fit(); } });
 rsvp.mount(guest.name); shop.mount(); menu(); speak(); admin.track("view"); tick(); setInterval(tick, 1000);
-$("#seal").addEventListener("click", open);
+$("#seal").addEventListener("click", () => void open());
 addEventListener("load", () => setTimeout(() => void music.prepare().catch(() => {}), 500), { once: true });
 { const b = $("#sound"); music.bind((on) => b.setAttribute("aria-pressed", String(on))); b.addEventListener("click", music.toggle); }
 if (manual) {
@@ -117,9 +161,9 @@ if (manual) {
   document.addEventListener("pointerdown", (e) => { if (!(e.target as Element).closest("#quality-now, #quality")) show(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });
   $$("#quality button").forEach((b) => b.addEventListener("click", () => {
-    forced = b.dataset.level as Level; show(false); params.set("quality", forced);
-    // Внутри приглашения картинки уже загружены, поэтому другой режим начинается с обложки.
-    if (stage === "cover") history.replaceState(history.state, "", "?" + params); else if (forced !== level) location.replace("?" + params);
+    const same = b.getAttribute("aria-checked") === "true"; forced = b.dataset.level as Level; show(false); params.set("quality", forced);
+    // У каждого режима свои модели и картинки, поэтому другой режим начинается с обложки.
+    if (same) history.replaceState(history.state, "", "?" + params); else location.replace("?" + params);
   }));
 }
 admin.settings().then((s) => {

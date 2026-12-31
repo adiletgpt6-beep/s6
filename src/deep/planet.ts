@@ -2,6 +2,7 @@
 import * as T from "three";
 import { basis, R } from "./globe";
 import { glass } from "./car";
+import { pixels, picture } from "./image";
 import { fog, live } from "./live";
 import { GLSL, light, MOODS } from "./mood";
 import { unpack, type Pack, type Plane } from "./pack";
@@ -39,26 +40,16 @@ const SMALL = /^(tuft|steppe|daisy|poppy|corn|pink|tulip|tulipy|rose|peony)$/, T
 type Kind = { n: number; lo: number[]; size: number[]; top: number; p: Plane; k: Plane; q: Plane; y: Plane; x: Plane; t: Plane; v: Plane };
 
 const hue = (h: string) => { const n = parseInt(h.slice(1), 16); return new T.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
-const picture = async (url: string, signal?: AbortSignal, repeat = false) => {
-  const answer = await fetch(url, { signal }); if (!answer.ok) throw new Error(url + ": " + answer.status);
-  const t = new T.Texture(await createImageBitmap(await answer.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" }) as unknown as HTMLImageElement);
-  t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.anisotropy = 6;
-  if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.needsUpdate = true; return t;
-};
-
 /** Лента слоёв 512×512 превращается в массив текстур: узор повторяется без швов. */
 const stack = async (url: string, signal?: AbortSignal) => {
-  const answer = await fetch(url, { signal }); if (!answer.ok) throw new Error(url + ": " + answer.status);
-  const im = await createImageBitmap(await answer.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }), n = im.width, k = im.height / n, c = document.createElement("canvas"); c.width = n; c.height = im.height;
-  const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(im, 0, 0); im.close();
-  const t = new T.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, n, n * k).data.buffer), n, n, k);
+  const im = await pixels(url, signal), n = im.width, t = new T.DataArrayTexture(new Uint8Array(im.data.buffer), n, n, im.height / n);
   t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; return t;
 };
 
 export type Planet = Awaited<ReturnType<typeof planet>>;
 export async function planet(o: { base: string; half: boolean; plenty: number; signal?: AbortSignal }) {
-  const [flora, detail, tiles] = await Promise.all([unpack(o.base + "flora.bin", o.signal), picture(o.base + "detail.webp", o.signal, true), stack(o.base + (o.half ? "tiles-m.webp" : "tiles.webp"), o.signal)]);
+  const [flora, detail, tiles] = await Promise.all([unpack(o.base + "flora.bin", o.signal), picture(o.base + "detail.webp", o.signal), stack(o.base + (o.half ? "tiles-m.webp" : "tiles.webp"), o.signal)]);
+  detail.wrapS = detail.wrapT = T.RepeatWrapping;
   const models = new Map<string, T.BufferGeometry>();
   const model = (kind: string) => { let g = models.get(kind); if (!g) models.set(kind, (g = flora.mesh(kind, { n: "n", c: "c", m: "m" }))); return g; };
   // Ветер: лист дрожит, крона качается; сила лежит в четвёртом байте цвета.

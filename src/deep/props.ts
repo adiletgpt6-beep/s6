@@ -29,7 +29,7 @@ export function props(pack: Pack, o: { half: boolean }) {
     const g = new T.Group(), hull = new T.Group(); hull.add(new T.Mesh(boat, body), new T.Mesh(sailG, sailOf(map))); g.add(hull); fleet.add(g); return { g, hull, c, map, i, was: "", x: 0, s: 0 };
   });
   // Правее и ближе — дни, за ними часы, минуты, секунды.
-  ([[102.9, -13.6, 2.0], [97.9, -13.8, 2.0], [102.6, -7.4, 1.12], [99.2, -7.7, 1.12]] as const).forEach(([s, x, k], i) => { boats[i].s = s; boats[i].x = x; boats[i].g.scale.setScalar(k); });
+  ([[97.9, -13.7, 2.05], [103.1, -13.7, 2.05], [99.1, -7.8, 1.0], [102.7, -7.7, 1.0]] as const).forEach(([s, x, k], i) => { boats[i].s = s; boats[i].x = x; boats[i].g.scale.setScalar(k); });
   const far = [[86, -19, 1.2], [112, -21, 1.3], [92, 17, 1.2], [108, 20, 1.3]].map(([s, x, k]) => { const g = new T.Group(), hull = new T.Group(); hull.add(new T.Mesh(boat, body), new T.Mesh(sailG, sailOf(new T.DataTexture(new Uint8Array(4), 1, 1)))); g.add(hull); g.scale.setScalar(k); fleet.add(g); return { g, hull, s, x, i: s }; });
   far.forEach((b) => { const m = (b.hull.children[1] as T.Mesh).material as T.ShaderMaterial; (m.uniforms.map.value as T.Texture).needsUpdate = true; });
 
@@ -66,7 +66,7 @@ export function props(pack: Pack, o: { half: boolean }) {
     const pair = [word(t.names[0], t.font, 1.25, 0.15, 0.019, look, fine), word("&", "400 % 'Great Vibes'", 0.72, 0.12, 0.014, look, fine), word(t.names[1], t.font, 1.25, 0.15, 0.019, look, fine)], W = 3.05, k = Math.min(1.12, W / Math.max(pair[0].width, pair[2].width));
     [[0, 1.14, k], [1, 0.36, Math.min(0.95, k)], [2, -0.56, k]].forEach(([i, y, q]) => { const m = new T.Mesh(pair[i].geometry, gold); m.scale.setScalar(q); m.position.y = y * (0.55 + 0.45 * k); names.add(m); });
     const d = [word(t.date[0], "400 % Forum", 2.35, 0.34, 0.034, look, fine), word(t.date[1], "400 % Forum", 2.35, 0.34, 0.034, look, fine)];
-    d.forEach((w, i) => { const m = new T.Mesh(w.geometry, gold); m.scale.setScalar(6.2 / w.width * (i ? 0.92 : 1)); m.position.y = i ? 0 : 2.42; date.add(m); }); words = [...pair, ...d];
+    d.forEach((w, i) => { const m = new T.Mesh(w.geometry, gold); m.scale.setScalar(7 / w.width * (i ? 0.92 : 1)); m.position.y = i ? 0 : 2.74; date.add(m); }); words = [...pair, ...d];
     t.places.forEach(([hello, where], i) => {
       const { c, map } = signs[i], g = c.getContext("2d")!; g.fillStyle = "#fff8e6"; g.fillRect(0, 0, 512, 240); g.strokeStyle = "#c79a45"; g.lineWidth = 4; g.strokeRect(12, 12, 488, 216); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#17573f"; const f = (px: number) => `400 ${px}px Forum, Georgia, serif`;
       g.font = f(92); g.fillText(where, 256, 92, 452); g.fillStyle = "#b5566a"; g.font = f(62); g.fillText(hello, 256, 176, 440); map.needsUpdate = true;
@@ -75,7 +75,7 @@ export function props(pack: Pack, o: { half: boolean }) {
   /** Число и подпись на парусе. */
   function count(values: string[], units: string[]) {
     boats.forEach((b, i) => {
-      const key = values[i] + units[i]; if (b.was === key) return; b.was = key; const g = b.c.getContext("2d")!, w = b.c.width, h = b.c.height; g.clearRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#17573f"; g.font = `400 ${values[i].length > 2 ? 200 : 236}px Forum, Georgia, serif`; g.fillText(values[i], w * 0.5, h * 0.60, w * 0.86); g.fillStyle = "#a94a60"; g.font = "400 60px Forum, Georgia, serif"; g.fillText(units[i], w * 0.5, h * 0.77, w * 0.80); b.map.needsUpdate = true;
+      const key = values[i] + units[i]; if (b.was === key) return; b.was = key; const g = b.c.getContext("2d")!, w = b.c.width, h = b.c.height; g.clearRect(0, 0, w, h); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#17573f"; g.font = `400 ${values[i].length > 2 ? 200 : 236}px Forum, Georgia, serif`; const up = i < 2 ? 0.2 : 0; g.fillText(values[i], w * 0.5, h * (0.60 - up), w * 0.86); g.fillStyle = "#a94a60"; g.font = "400 60px Forum, Georgia, serif"; g.fillText(units[i], w * 0.5, h * (0.77 - up), w * 0.80); b.map.needsUpdate = true;
     });
   }
 
