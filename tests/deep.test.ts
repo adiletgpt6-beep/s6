@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import * as T from "three";
 import { describe, expect, it } from "vitest";
@@ -38,6 +38,7 @@ describe("рассказ", () => {
 
 describe("файлы сцены", () => {
   it("у каждого участка есть модель и карты света для полного и среднего качества", () => { for (const m of MOODS) for (const end of [".bin", "-s.webp", "-g.webp", "-s-m.webp", "-g-m.webp"]) expect(existsSync(file(m.name + end)), m.name + end).toBe(true); });
-  it("общие файлы на месте", () => { for (const f of ["cabin.bin", "cabin.webp", "cabin-b.webp", "car.bin", "props.bin", "clouds.bin", "flora.bin", "globe.bin", "tiles.webp", "tiles-m.webp", "detail.webp", "poster.webp"]) expect(existsSync(file(f)), f).toBe(true); });
+  it("общие файлы на месте", () => { for (const f of ["cover.webp", "charm.webp", "relief.webp", "reel.mp4", "reel-m.mp4", "car.bin", "props.bin", "clouds.bin", "flora.bin", "globe.bin", "tiles.webp", "tiles-m.webp", "detail.webp"]) expect(existsSync(file(f)), f).toBe(true); });
+  it("вступление весит немного: обложка и фильм успевают скачаться, пока гость читает открытку", () => { const kb = (f: string) => statSync(file(f)).size / 1024; expect(kb("cover.webp")).toBeLessThan(330); expect(kb("relief.webp") + kb("charm.webp")).toBeLessThan(140); expect(kb("reel.mp4")).toBeLessThan(2300); expect(kb("reel-m.mp4")).toBeLessThan(1100); });
   it("вся планета собрана: земля каждого участка с ночным и дневным цветом", () => { const b = book("globe.bin"); for (const m of MOODS) for (const k of ["c", "d", "n"]) expect(b[`earth-${m.name}`]?.[k], `${m.name}.${k}`).toBeTruthy(); expect(b.cap0 && b.cap1 && b.trees && b.glows).toBeTruthy(); });
 });

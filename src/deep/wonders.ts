@@ -1,10 +1,11 @@
-/** Маленькие чудеса по дороге: бабочки над лугом, дельфины у моста, небесные фонарики над дворцом. */
+/** Маленькие чудеса по дороге: лепестки с ворот, хлопушки на въезде в каждую страну, бабочки над лугом, дельфины у моста, небесные фонарики над дворцом. */
 import * as T from "three";
 import { basis } from "./globe";
 import { live } from "./live";
 import { GLSL, light } from "./mood";
-import type { Sparks } from "./sparks";
-import { spot } from "./story";
+import { road } from "./planet";
+import { petal, type Sparks } from "./sparks";
+import { leg, script, spot, type Leg } from "./story";
 
 const TAU = Math.PI * 2, m4 = new T.Matrix4(), v = new T.Vector3(), w = new T.Vector3();
 
@@ -68,8 +69,34 @@ export function wonders(o: { high: boolean }) {
     fragmentShader: "varying vec3 P,N,V;varying float L;void main(){float y=P.y/.76+.5,f=abs(dot(normalize(N),normalize(V)));float rib=.90+.10*smoothstep(.0,.35,abs(sin(atan(P.x,P.z)*4.5)));vec3 c=mix(vec3(1.,.93,.66),vec3(1.,.56,.20),smoothstep(.02,.85,y));c=mix(c,vec3(.93,.36,.12),smoothstep(.55,1.05,y)*.7);c*=mix(.72,1.06,f)*rib*L;if(!gl_FrontFacing)c=vec3(1.,.90,.62)*L;gl_FragColor=vec4(c,1.);}",
   }), LIT); sky.frustumCulled = false; const one = new T.Matrix4(); for (let i = 0; i < LIT; i++) sky.setMatrixAt(i, one); group.add(sky);
 
+  // ————— хлопушки: с цветочных ворот сыплются лепестки, на въезде в страну с обочин взлетает конфетти её цветов —————
+  const BITS = o.high ? 280 : 140, bit = petal(), ra = new Float32Array(BITS * 4), rb = new Float32Array(BITS * 4); for (let i = 0; i < BITS * 4; i++) { ra[i] = Math.random(); rb[i] = Math.random(); }
+  bit.setAttribute("a", new T.InstancedBufferAttribute(ra, 4)); bit.setAttribute("b", new T.InstancedBufferAttribute(rb, 4));
+  const pu = { ...light, frame: { value: new T.Matrix4() }, age: { value: 99 }, rain: { value: 0 }, tint: { value: [0, 1, 2, 3].map(() => new T.Color()) } };
+  const paperMesh = new T.InstancedMesh(bit, new T.ShaderMaterial({
+    uniforms: pu, side: T.DoubleSide,
+    vertexShader: `attribute vec4 a,b,n;attribute vec2 t;uniform mat4 frame;uniform float age,rain;uniform vec3 tint[4];varying vec2 U;varying vec3 N,C;
+mat3 rot(vec3 k,float a){k=normalize(k);float c=cos(a),s=sin(a),o=1.-c;return mat3(o*k.x*k.x+c,o*k.x*k.y+k.z*s,o*k.z*k.x-k.y*s,o*k.x*k.y-k.z*s,o*k.y*k.y+c,o*k.y*k.z+k.x*s,o*k.z*k.x+k.y*s,o*k.y*k.z-k.x*s,o*k.z*k.z+c);}
+void main(){
+ U=t;C=tint[int(b.x*3.999)];float side=a.x<.5?-1.:1.;
+ vec3 from=mix(vec3(side*3.1,.5,-1.6*a.w),vec3((a.x-.5)*6.4,2.9+2.6*a.y,(a.w-.5)*8.),rain),v=mix(vec3(-side*(.4+4.8*a.y),5.2+6.4*a.z,(b.y-.30)*8.),vec3((b.x-.5)*1.8,-.6-3.4*a.z,(b.y-.5)*1.6),rain);
+ float T=max(0.,age-b.w*mix(.16,1.9,rain)),e=(1.-exp(-2.1*T))/2.1,w=.70+.60*b.z;
+ vec3 p=from+v*e-vec3(0.,w*(T-e),0.)+vec3(sin(T*2.3+a.w*30.),0.,cos(T*1.9+b.y*30.))*.24*smoothstep(0.,1.3,T);
+ float life=step(.0001,T)*smoothstep(5.6,4.4,T)*smoothstep(-.02,.14,p.y);mat3 r=rot(a.xyz-.5+vec3(.01),T*(2.4+4.*b.z)+a.w*50.);
+ N=mat3(frame)*(r*((n.xyz*255.-128.)/127.));gl_Position=projectionMatrix*viewMatrix*frame*vec4(p+r*position*(.095+.085*b.y)*(1.+.25*rain)*life,1.);}`,
+    fragmentShader: `varying vec2 U;varying vec3 N,C;${GLSL}void main(){float d=abs(dot(normalize(N),sun));vec3 c=C*mix(1.10,.88,U.y);gl_FragColor=vec4(film(c*(low*.75+top*.4+beam*(.16+.42*d)+lamp*1.3+vec3(.05)*night)),1.);}`,
+  }), BITS); paperMesh.frustumCulled = false; paperMesh.visible = false; { const id = new T.Matrix4(); for (let i = 0; i < BITS; i++) paperMesh.setMatrixAt(i, id); } group.add(paperMesh);
+  type Shot = { at: number; s: number; rain: number; tint: string[] }; const pose = script(), shots: Shot[] = [{ at: leg("hero") + 0.24, s: 22.6, rain: 1, tint: ["#ffd3dc", "#f59ab4", "#fff3ee", "#cba8f0"] }];
+  for (const [name, ...tint] of [["kg", "#e8323c", "#ffc94a", "#ffffff", "#6fc3ff"], ["ru", "#ffffff", "#3c6fe0", "#e33b44", "#ffe1a0"], ["kz", "#19b5c9", "#ffcc3d", "#ffffff", "#a9e8ef"], ["uz", "#2f8fe0", "#3fbf6d", "#ffffff", "#f06a5a"], ["tr", "#e2343f", "#ffffff", "#ffb3ba", "#ffd36b"], ["en", "#f7a8bd", "#fff3dc", "#a9d39a", "#e0667f"], ["place", "#ffffff", "#ffd3dc", "#ffd36b", "#f28ba6"]] as [Leg, ...string[]][]) shots.push({ at: leg(name) + 0.21, s: pose(leg(name) + 0.27).s + (name === "kg" ? 1.6 : 4.2), rain: 0, tint });
+  let start = -1e9, was = 0;
+
   return {
     group,
+    /** Гость проехал черту — хлопушка сработала; назад и при далёком прыжке молчит. Правда — хлопнуло прямо сейчас. */
+    pass(told: number, now: number) {
+      let bang = false; for (const h of shots) if (told >= h.at && was < h.at && told - was < 0.4) { start = now; bang = !h.rain; pu.rain.value = h.rain; h.tint.forEach((c, i) => { const q = pu.tint.value[i].set(c); q.setRGB(q.r, q.g, q.b); }); basis(h.s, road.x(h.s), road.turn(h.s), m4); m4.setPosition(spot(h.s, 0, 0, v)); pu.frame.value.copy(m4); }
+      was = told; pu.age.value = (now - start) / 1000; paperMesh.visible = pu.age.value < 7.5; return bang;
+    },
     /** s — место машины; фонарики зажигаются один за другим, когда гость подъезжает к дворцу. */
     update(now: number, s: number, space: number, fire: Sparks) {
       const t = now / 1000; flutter.visible = s > 18 && s < 88 && space < 0.1; const sea = s > 70 && s < 128;

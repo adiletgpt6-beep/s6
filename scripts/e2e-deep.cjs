@@ -54,11 +54,19 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
     await go(p, "finale", 0, 1800); const bye = await until(p, () => [...document.querySelectorAll("#finale .bye > *")].every((e) => { const r = e.getBoundingClientRect(); return +getComputedStyle(e).opacity > 0.9 && r.left >= 0 && r.right <= innerWidth && r.top > 40 && r.bottom <= innerHeight; }));
     if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-20.png` }); ok(card && bye, `${tag}: анкета и финал помещаются`); ok(!p.errors.length, `${tag}: без ошибок ${p.errors[0] || ""}`); await p.context().close();
   });
-  // Вступление целиком и кнопка «Пропустить».
+  // Вступление целиком: фильм идёт, щётка снимает открытку, живая сцена открывается сама.
   jobs.push(async () => {
-    const p = await page("lang=ru&quality=high"); await live(p); await p.click("#seal"); await p.waitForSelector("#cover.going", { timeout: 40000 }); ok(await p.evaluate(() => { const r = document.querySelector("#skip").getBoundingClientRect(); return r.right > innerWidth * 0.6 && r.top > innerHeight * 0.8 && r.bottom <= innerHeight; }), "«Пропустить» внизу справа во время вступления");
-    await p.waitForSelector("html.opened", { timeout: 60000 }); ok(await has(p, "deep") && await p.evaluate(() => !document.querySelector("#cover")), "вступление доходит до первого кадра само"); ok(!p.errors.length, "вступление без ошибок " + (p.errors[0] || "")); await p.context().close();
+    const p = await page("lang=ru&quality=high"); await live(p); await p.click("#seal"); await p.waitForSelector("#cover.rolling", { timeout: 40000 });
+    ok(await p.evaluate(() => { const r = document.querySelector("#skip").getBoundingClientRect(); return r.right > innerWidth * 0.6 && r.top > innerHeight * 0.8 && r.bottom <= innerHeight; }), "«Пропустить» внизу справа во время вступления");
+    const film = await p.evaluate(() => { const v = document.querySelector("#reel"), r = v.getBoundingClientRect(); return { w: v.videoWidth, h: v.videoHeight, long: v.duration, muted: v.muted, full: r.left <= 0 && r.right >= innerWidth && r.top <= 1 && Math.abs(r.bottom - innerHeight) < 2 }; });
+    ok(film.w >= 700 && Math.abs(film.h / film.w - 2) < 0.02 && film.long > 4.6 && film.long < 5.4 && film.muted && film.full, `фильм ${film.w}×${film.h}, ${film.long.toFixed(2)} с, закрывает экран`);
+    const swept = await until(p, () => document.querySelector("#cover.swept, #cover.lit")); await p.waitForSelector("#cover.through", { timeout: 40000 }); ok(swept, "щётка снимает открытку, после фильма виден живой мир");
+    await p.waitForSelector("html.opened", { timeout: 60000 }); ok(await has(p, "deep") && await p.evaluate(() => !document.querySelector("#cover") && !document.querySelector("#reel")), "вступление доходит до первого кадра само"); ok(!p.errors.length, "вступление без ошибок " + (p.errors[0] || "")); await p.context().close();
   });
+  // «Пропустить» во время посадки тоже работает.
+  jobs.push(async () => { const p = await page("lang=ru&quality=high"); await live(p); await p.click("#seal"); await p.waitForSelector("#cover.through", { timeout: 60000 }); await p.click("#skip"); await p.waitForSelector("html.opened", { timeout: 30000 }); ok(await has(p, "deep") && !p.errors.length, "«Пропустить» во время посадки " + (p.errors[0] || "")); await p.context().close(); });
+  // Фильм не скачался или завис: гость сразу попадает в живую сцену.
+  for (const hang of [false, true]) jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/reel*", hang }); await live(p); await p.click("#seal"); await p.waitForSelector("html.opened", { timeout: 60000 }); await p.waitForTimeout(500); ok(await has(p, "deep") && await p.evaluate(() => !document.querySelector("#cover")) && !(await look(p, "hero")).length && !p.errors.length, (hang ? "фильм завис" : "фильм не скачался") + ": живая сцена открылась " + (p.errors[0] || "")); await p.context().close(); });
   // Прокрутка назад и смена языка посреди рассказа.
   jobs.push(async () => {
     const p = await page("lang=ru&quality=high"); await enter(p); await go(p, "tr", 0.55, 1500); const hits = () => p.evaluate(() => document.querySelectorAll("#passport .hit").length); const a = await hits(); await go(p, "ru", 0.55, 1500); const c = await hits();

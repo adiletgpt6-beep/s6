@@ -22,7 +22,7 @@ export function device(): Device {
   let measured: number | undefined;
   for (const e of performance.getEntriesByType("resource") as PerformanceResourceTiming[]) {
     // Кеш и мелкие файлы о скорости ничего не говорят.
-    if (!/\/(dash|gate|poster|cabin)[^/]*\.(webp|bin)/.test(e.name) || e.transferSize < 30000) continue;
+    if (!/\/(dash|gate|cover)[^/]*\.webp/.test(e.name) || e.transferSize < 30000) continue;
     const ms = e.responseEnd - e.responseStart;
     if (ms > 8) measured = (e.transferSize * 8) / ms / 1000;
   }

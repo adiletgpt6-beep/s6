@@ -54,7 +54,7 @@ function hum(at: number, length: number, from: number, to: number, loud: number,
   o.connect(g).connect(out); o.start(at); o.stop(at + length + 0.02);
 }
 const bells = (at: number, notes: number[], step: number, loud: number, out: AudioNode) => notes.forEach((f, i) => { hum(at + i * step, 1.7, f, f * 0.999, loud, out); hum(at + i * step, 0.6, f * 2.76, f * 2.75, loud * 0.2, out); });
-export type Sound = "motor" | "wipe" | "wind" | "wings" | "dawn" | "gold" | "stamp" | "ring";
+export type Sound = "motor" | "wipe" | "wind" | "wings" | "dawn" | "gold" | "stamp" | "pop" | "ring";
 /** Звуки объёмной сцены собираются на месте, без файлов: мотор, щётки, ветер, звон золота, удар печати. Молчат вместе с музыкой. */
 export function sound(kind: Sound) {
   if (!ctx || !on || document.hidden) return;
@@ -73,6 +73,7 @@ export function sound(kind: Sound) {
   else if (kind === "wind") { noise(t, 2.9, [260, 1300, 420], 0.6, 0.13, out); noise(t + 0.2, 1.4, [2400, 5200, 2600], 0.5, 0.025, out); }
   else if (kind === "gold") bells(t, [784, 987.8, 1174.7, 1568, 1975.5], 0.055, 0.045, out);
   else if (kind === "stamp") { hum(t, 0.16, 170, 58, 0.34, out); noise(t, 0.05, [1500, 900, 500], 0.6, 0.12, out, "lowpass"); }
+  else if (kind === "pop") { hum(t, 0.14, 260, 74, 0.26, out); noise(t, 0.06, [2400, 1500, 700], 0.5, 0.15, out, "lowpass"); noise(t + 0.05, 1.1, [5200, 3600, 2400], 0.5, 0.022, out); hum(t + 0.09, 0.12, 300, 80, 0.16, out); }
   else { hum(t, 1.6, 82, 40, 0.3, out); bells(t + 0.03, [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093], 0.075, 0.05, out); }
 }
 export const begin = () => { if (wanted) { set(true); chime(); } };

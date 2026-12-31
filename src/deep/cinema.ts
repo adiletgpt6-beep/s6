@@ -34,12 +34,12 @@ void main(){
   function draw(r: T.WebGLRenderer, m: T.ShaderMaterial, from: T.WebGLRenderTarget, to: T.WebGLRenderTarget | null) { m.uniforms.map.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); quad.material = m; r.setRenderTarget(to); r.render(scene, cam); }
   return {
     /** sun — солнце на экране (0…1), shine — насколько оно в кадре, power — сила обработки: во вспышке её нет, чтобы цвет совпал с фильмом. */
-    render(r: T.WebGLRenderer, world: T.Scene, eye: T.Camera, w: number, h: number, o: { sun: T.Vector2; shine: number; power: number; night: number }) {
+    render(r: T.WebGLRenderer, world: T.Scene, eye: T.Camera, w: number, h: number, o: { sun: T.Vector2; shine: number; power: number; night: number }, to: T.WebGLRenderTarget | null = null) {
       size(w, h); r.setRenderTarget(main); r.clear(); r.render(world, eye);
       draw(r, pick, main!, steps[0]); for (let i = 1; i < 4; i++) draw(r, down, steps[i - 1], steps[i]);
       const lit = o.shine > 0.001 && o.power > 0.01; if (lit) { rays.uniforms.sun.value.copy(o.sun); draw(r, rays, steps[1], beam); }
       for (let i = 3; i > 0; i--) { up.uniforms.k.value = [0, 0.62, 0.80, 0.95][i]; draw(r, up, steps[i], steps[i - 1]); }
-      const u = last.uniforms; u.glow.value = steps[0].texture; u.beam.value = beam!.texture; u.sun.value.copy(o.sun); u.shine.value = lit ? o.shine : 0; u.power.value = o.power; u.night.value = o.night; u.wide.value = w / h; draw(r, last, main!, null);
+      const u = last.uniforms; u.glow.value = steps[0].texture; u.beam.value = beam!.texture; u.sun.value.copy(o.sun); u.shine.value = lit ? o.shine : 0; u.power.value = o.power; u.night.value = o.night; u.wide.value = w / h; draw(r, last, main!, to);
     },
     free, dispose() { free(); quad.geometry.dispose(); for (const m of [pick, down, up, rays, last]) m.dispose(); },
   };

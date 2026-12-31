@@ -16,8 +16,9 @@ const k = (name: Leg, u: number, s: number, eye: V, aim: V, fov = 58, tip = 0, s
 /** Камера не замирает и во время чтения: машина едет медленнее, но кадр меняется с каждым движением пальца. */
 export const KEYS: Key[] = [
   k("hero", 0, 17, [1.75, 1.35, 6.9], [-0.62, 2.75, -2], 58),
-  k("hero", 0.34, 20.4, [2.9, 1.9, 3.1], [-0.4, 1.7, -0.9], 60),
-  k("hero", 0.64, 25.4, [2.9, 2.8, -3.9], [-0.2, 1.6, 1.0], 60),
+  // Проём ворот — на отметке 24, столбы и фонари стоят в трёх метрах от оси: камера держится ближе.
+  k("hero", 0.34, 20.4, [2.3, 2.0, 2.3], [-0.45, 1.65, -0.9], 62),
+  k("hero", 0.64, 25.4, [2.3, 2.8, -3.9], [-0.2, 1.6, 1.0], 60),
   k("hero", 1, 34, [0.8, 3.1, -7.8], [0, 2.7, 5], 58),
   k("letter", 0.24, 41, [0.2, 3.2, -8.4], [0.1, 4.7, 6], 58),
   k("letter", 0.8, 56, [0.2, 3.2, -8.4], [0.1, 4.7, 6], 58),
@@ -83,7 +84,6 @@ export function script(keys = KEYS): (t: number) => Pose {
   const x = keys.map((q) => q.t), f = (g: (q: Key) => number) => line(x, keys.map(g)), s = f((q) => q.s), e = [0, 1, 2].map((i) => f((q) => q.eye[i])), a = [0, 1, 2].map((i) => f((q) => q.aim[i])), v = f((q) => q.fov), tip = f((q) => q.tip ?? 0), sp = f((q) => q.space ?? 0);
   return (t) => ({ s: s(t), eye: e.map((g) => g(t)) as V, aim: a.map((g) => g(t)) as V, fov: v(t), tip: tip(t), space: sp(t) });
 }
-export const mixPose = (p: Pose, q: Pose, t: number): Pose => { const m = (a: number, b: number) => a + (b - a) * t; return { s: m(p.s, q.s), eye: p.eye.map((v, i) => m(v, q.eye[i])) as V, aim: p.aim.map((v, i) => m(v, q.aim[i])) as V, fov: m(p.fov, q.fov), tip: m(p.tip, q.tip), space: m(p.space, q.space) }; };
 
 /** Точка у дороги в пространстве планеты. */
 export function spot(s: number, x: number, h: number, out = new T.Vector3()) { const c = ((s % ROUND) + ROUND) % ROUND, far = Math.min(1, Math.max(0, (h - 30) / 60)); return place(c, x + road.x(c) * (1 - far), h + road.z(c) * (1 - far), out); }
