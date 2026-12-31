@@ -1,5 +1,4 @@
 /** Страница поверх живой сцены: те же тексты, что в рисованной версии, разложены по главам рассказа. */
-import "./deep.css";
 import { $, $$, clamp, onMeasure, onTick, track, untrack, view } from "../engine";
 import { wedding, worlds } from "../config";
 import { stamp } from "../journey";

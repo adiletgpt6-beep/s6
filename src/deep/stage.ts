@@ -63,11 +63,12 @@ export async function stage(o: Options) {
       await pause(); if (here()) s.group.visible = true;
     } finally { busy.delete(name); }
   }
-  let retry = 0;
+  /** Планета целиком нужна только в финале и весит 2 МБ: едет следом, когда гость уже в пути. */
+  let retry = 0, bring: (() => void) | null = null; const FAR = 128;
   const index = (s: number) => { const i = MOODS.findIndex((m) => s < m.to); return i < 0 ? names.length - 1 : i; };
   /** Держим участок под колёсами, два впереди и один позади. */
   function feed(s: number, now: number, keep = false) {
-    if (!world) return; const at = index(s), want = [at, ...(at > 0 && (s - MOODS[at].from < 20 || speed < -1) ? [at - 1] : []), at + 1, at + 2].filter((k) => k < names.length);
+    if (!world) return; if (s > FAR) bring?.(); const at = index(s), want = [at, ...(at > 0 && (s - MOODS[at].from < 20 || speed < -1) ? [at - 1] : []), at + 1, at + 2].filter((k) => k < names.length);
     if (now > retry) for (const k of want) if (!busy.has(names[k]) && !world.sectors.some((q) => q.name === names[k])) { if (busy.size < 2) add(names[k]).catch(() => { retry = now + 3000; }); break; }
     if (keep) return;
     for (const q of [...world.sectors]) { const k = names.indexOf(q.name); if (k < at - 1 || k > at + 3) { lamps.get(q.name)?.geometry.dispose(); lamps.delete(q.name); world.drop(q); } }
@@ -89,7 +90,7 @@ export async function stage(o: Options) {
     // Первый кадр мира рисуем заранее в крошечную картинку: всё уходит в видеопамять ещё до взмаха щёток.
     const t = new T.WebGLRenderTarget(16, 32); place(pose(0), 17); world.sow(cam, 1, 27); r.setRenderTarget(t); r.clear(); r.render(scene, cam); r.setRenderTarget(null); t.dispose();
     void add("sea").catch(() => {});
-    space({ base, signal, props: pp, model: world.model, leaf: world.leaf }).then((s) => { cosmos = s; s.group.visible = false; scene.add(s.group); }).catch((e) => console.warn("планета целиком", e));
+    const { model, leaf } = world, whole = () => { bring = null; space({ base, signal, props: pp, model, leaf }).then((s) => { cosmos = s; s.group.visible = false; scene.add(s.group); }).catch((e) => { console.warn("планета целиком", e); setTimeout(() => { bring = whole; }, 5000); }); }; bring = whole;
   })();
   load.catch(() => {});
 

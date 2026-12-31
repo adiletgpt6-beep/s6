@@ -11,7 +11,9 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   async function page(q, o = {}) {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? "reduce" : "no-preference" }), p = await c.newPage();
     if (o.init) await p.addInitScript(o.init);
-    p.errors = []; p.on("pageerror", (e) => p.errors.push(e.message)); if (o.block) await p.route(o.block, (r) => (o.hang ? undefined : r.abort()));
+    // Отказ сервера виден сразу: на поток запросов с одного адреса Vercel отвечает 403 «challenge».
+    p.on("response", (r) => { if (r.status() >= 400) console.log("     сервер ответил", r.status(), r.headers()["x-vercel-mitigated"] ?? "", new URL(r.url()).pathname); }); p.on("console", (m) => { if (m.text().includes("рисованная версия:")) console.log("     " + m.text().slice(0, 200)); });
+    p.errors = []; p.on("pageerror", (e) => p.errors.push(e.message)); if (o.block) await p.route(o.block, (r) => (o.hang ? undefined : r.abort())); if (o.once) { p.lost = new Set(); await p.route(o.once, (r) => { const u = r.request().url(); if (p.lost.has(u)) return r.continue(); p.lost.add(u); return p.lost.size % 2 ? r.abort() : r.fulfill({ status: 503 }); }); }
     // Рабочая админка подменена: проверка не оставляет следов в настоящей базе.
     p.sent = []; await p.route("**/api/invitation**", (r) => { if (r.request().method() === "POST") { p.sent.push(r.request().postDataJSON()); return r.fulfill({ status: 204 }); } return r.fulfill({ json: {} }); });
     await p.goto(`${base}/?${q}`, { waitUntil: "domcontentloaded" }); return p;
@@ -84,6 +86,8 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { init: () => { delete window.WebGL2RenderingContext; } }); ok(await has(p, "flat"), "без WebGL сразу рисованная обложка"); await painted(p, "без WebGL"); });
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/*.bin*" }); await p.waitForSelector("html.flat", { timeout: 20000 }); await painted(p, "сцена не скачалась"); });
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/meadow*" }); await painted(p, "не скачался участок дороги"); });
+  // Плохая связь: каждый файл сцены теряется с первого раза, гость всё равно видит 3D до самого финала.
+  jobs.push(async () => { const p = await page("lang=ru&quality=high", { once: /\/deep\/|\/assets\/page-/ }); await enter(p); await go(p, "kg", 0.5, 6000); const road = await look(p, "kg"); await go(p, "finale", 0, 9000); ok(await has(p, "deep") && !road.length && await p.isVisible("#finale strong") && p.lost.size > 25 && [...p.lost].some((u) => u.includes("globe.bin")) && !p.errors.length, `каждый файл потерялся один раз (${p.lost.size}): 3D открылась и доехала до финала ` + (p.errors[0] || "")); if (shots) await p.screenshot({ path: `${shots}/lost.png` }); await p.context().close(); });
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/start.bin*", hang: true }); await live(p); await painted(p, "сеть замерла"); });
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/globe.bin*" }); await enter(p); await go(p, "finale", 0, 3500); ok(await p.isVisible("#finale strong") && await has(p, "deep") && !p.errors.length, "без планеты финал остаётся над дворцом " + (p.errors[0] || "")); await p.context().close(); });
   jobs.push(async () => { const p = await page("lang=ru", { calm: true }); ok(await has(p, "flat"), "просьба о спокойной картинке: рисованная версия"); await painted(p, "меньше движения"); });

@@ -3,6 +3,7 @@ import "@fontsource/forum/400.css";
 import "@fontsource/literata/400.css";
 import "@fontsource/literata/400-italic.css";
 import "./styles.css";
+import "./deep/deep.css";
 import { LANGS, LANG_NAMES, isLang, latin, wedding, worlds, type Lang } from "./config";
 import { dayMonth, deadline, local, t, weekday, type Key } from "./i18n";
 import { $, $$, fitWords, measure, onMeasure, start, track, view } from "./engine";
@@ -99,7 +100,8 @@ function flatten(why: unknown) {
 }
 function raise() {
   halt = new AbortController(); const signal = halt.signal;
-  coming = import("./deep/page").then((m) => m.raise({ signal, high: () => (forced ?? pick(device())) === "high" }));
+  const scene = () => import("./deep/page");
+  coming = scene().catch(() => new Promise((ok) => setTimeout(ok, 700)).then(scene)).then((m) => m.raise({ signal, high: () => (forced ?? pick(device())) === "high" }));
   coming.then((d) => {
     // Скорость сети теперь измерена: по медленной лучше сразу показать лёгкую версию.
     if (stage === "cover" && !forced && pick(device()) === "light") return flatten("медленная сеть");
