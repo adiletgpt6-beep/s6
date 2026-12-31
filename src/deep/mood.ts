@@ -14,7 +14,7 @@ export const light = {
   sun: { value: new T.Vector3(0, 1, 0) }, beam: { value: new T.Vector3() }, seen: { value: 1 },
   top: { value: new T.Vector3() }, low: { value: new T.Vector3() }, soil: { value: new T.Vector3() },
   v0: { value: new T.Vector3() }, v1: { value: new T.Vector3() }, v2: { value: new T.Vector3() }, v3: { value: new T.Vector3() },
-  up: { value: new T.Vector3(0, 1, 0) }, lamp: { value: new T.Vector3() }, night: { value: 0 }, gain: { value: 1 }, time: { value: 0 }, flash: { value: new T.Vector3() }, space: { value: 0 },
+  up: { value: new T.Vector3(0, 1, 0) }, lamp: { value: new T.Vector3() }, night: { value: 0 }, gain: { value: 1 }, time: { value: 0 }, flash: { value: new T.Vector3() }, space: { value: 0 }, moon: { value: new T.Vector3(0, 1, 0) },
 };
 const vec = (a: number[], k = 1) => new T.Vector3(a[0] * k, a[1] * k, a[2] * k), keys = MOODS.map((m) => ({ ...m, mid: (m.from + m.to) / 2, beam: vec(m.sun[3], m.sun[2] / Math.PI), t: vec(m.sky[0], m.sky[3]), l: vec(m.sky[1], m.sky[3]), g: vec(m.sky[2], m.sky[3]), v: m.view.map(raw) }));
 const a = new T.Vector3(), b = new T.Vector3();
@@ -31,6 +31,8 @@ export function setMood(s: number) {
   L.sun.value.copy(a).lerp(b, f).normalize();
   to(L.beam.value, p.beam, q.beam, f); to(L.top.value, p.t, q.t, f); to(L.low.value, p.l, q.l, f); to(L.soil.value, p.g, q.g, f);
   to(L.v0.value, p.v[0], q.v[0], k); to(L.v1.value, p.v[1], q.v[1], k); to(L.v2.value, p.v[2], q.v[2], k); to(L.v3.value, p.v[3], q.v[3], k);
+  // Луна висит слева впереди; у дворца уходит за край кадра, чтобы не спорить с салютом.
+  const o = Math.min(1, Math.max(0, (s - 336) / 40)); heading(s, -9 - 26 * o * o, 13 + 8 * o, L.moon.value);
   L.night.value = p.night + (q.night - p.night) * k; L.gain.value = p.gain + (q.gain - p.gain) * f;
   return i;
 }

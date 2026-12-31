@@ -61,12 +61,12 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
   const spot = (v: number) => { const i = Math.min(tops.length - 1, Math.floor(v)); return tops[i] + (v - i) * sizes[i]; };
   const pass = $$("#passport i"); let quiet = 0;
   function step(now: number, dt: number) {
-    t = where(view.y); live.steady(false);
+    t = where(view.y);
     legs.forEach((l, i) => { const u = t - i, up = u >= l.show[0] && u <= l.show[1]; if (up !== l.up) { l.up = up; l.el.classList.toggle("up", up); } });
     for (let i = 0; i < worlds.length; i++) { const hit = t > leg("kg") + i + 0.3; if (pass[i].classList.contains("hit") !== hit) { pass[i].classList.toggle("hit", hit); $$(".ticket .stamp")[i]?.classList.toggle("hit", hit); } }
     document.documentElement.classList.toggle("moved", view.y > 12); document.documentElement.classList.toggle("dusk", t > leg("uz") - 0.1);
     // За анкетой планета вращается сама: хватает половины кадров, телефон не греется.
-    quiet = t > leg("rsvp") + 0.2 && t < leg("finale") - 0.2 && !view.speed ? quiet + 1 : 0; if (quiet > 30 && quiet % 2) return;
+    quiet = t > leg("rsvp") + 0.2 && t < leg("finale") - 0.2 && !view.speed ? quiet + 1 : 0; live.steady(quiet > 30); if (quiet > 30 && quiet % 2) return;
     live.frame(now, dt, t);
   }
   /** В финале планету можно покрутить пальцем. */

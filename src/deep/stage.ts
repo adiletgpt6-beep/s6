@@ -2,6 +2,7 @@
 import * as T from "three";
 import { cabin, type Cabin } from "./cabin";
 import { car, type Car } from "./car";
+import { clouds } from "./clouds";
 import { basis } from "./globe";
 import { picture } from "./image";
 import { light, MOODS, setMood } from "./mood";
@@ -32,7 +33,7 @@ export async function stage(o: Options) {
   let cab: Cabin | null = cabin(cabinPack, still, moving, 900);
 
   // ————— мир приходит, пока гость читает обложку —————
-  let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, cosmos: Space | null = null, shade: ReturnType<typeof shadow> | null = null, air: ReturnType<typeof drift> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
+  let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, cosmos: Space | null = null, shade: ReturnType<typeof shadow> | null = null, air: ReturnType<typeof drift> | null = null, puffs: ReturnType<typeof clouds> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
   const fire = sparks(high ? 1600 : 900), lamps = new Map<string, T.Points>(), busy = new Set<string>(), names = MOODS.map((m) => m.name); scene.add(sky(), fire.mesh);
   const pause = () => new Promise<void>((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => ok())));
   async function add(name: string) {
@@ -59,10 +60,10 @@ export async function stage(o: Options) {
 
   const load = (async () => {
     world = await planet({ base, half: !high, plenty: high ? 1 : 0.5, signal });
-    const [carPack, pp] = await Promise.all([unpack(base + "car.bin", signal), unpack(base + "props.bin", signal), add("start"), add("meadow")]);
+    const [carPack, pp, cp] = await Promise.all([unpack(base + "car.bin", signal), unpack(base + "props.bin", signal), unpack(base + "clouds.bin", signal), add("start"), add("meadow")]);
     if (!has("start") || !has("meadow")) throw new Error("дорога не загрузилась");
     auto = car(carPack); things = props(pp, { half: !high }); shade = shadow(auto.group, high ? 256 : 128); air = drift(cabinPack.mesh("petal0", { n: "n", t: "t" }), high ? 170 : 90);
-    scene.add(world.group, auto.group, things.group, air.mesh); if (texts) speak(texts); if (numbers) things.count(...numbers);
+    puffs = clouds(cp); scene.add(world.group, auto.group, things.group, puffs.group, air.mesh); if (texts) speak(texts); if (numbers) things.count(...numbers);
     light.up.value.set(0, 1, 0); setMood(17); resize(); await r.compileAsync(scene, cam).catch(() => {});
     // Первый кадр мира рисуем заранее в крошечную картинку: всё уходит в видеопамять ещё до взмаха щёток.
     const t = new T.WebGLRenderTarget(16, 32); place(pose(0), 17); world.sow(cam, 1, 27); r.setRenderTarget(t); r.clear(); r.render(scene, cam); r.setRenderTarget(null); t.dispose();
@@ -93,8 +94,8 @@ export async function stage(o: Options) {
   type Phase = "cover" | "start" | "wipe" | "fly" | "tale"; let phase: Phase = "cover", began = 0, turn = 0, life = 0, told = 0, was = NaN, sNow = 17, speed = 0, spin = 0, spinV = 0, last = 0, shot = 0, flash = 0, rung = false, hold = false, on: Partial<Steps> = {}, skipped = false;
   const wave = (t: number) => (1 - Math.cos(t * Math.PI)) / 2, SWEEP = 640;
   const FLY = 4300, QUICK = 1100;
-  /** Полёт от кресла до первого кадра: сквозь стекло, над машиной, разворот к паре. */
-  const PATH: [number, [number, number, number], [number, number, number], number][] = [[0, [0, 1.30, HOME - 1.5], [0, 1.30, HOME + 40], 58], [0.16, [0, 1.35, HOME - 0.1], [0, 1.25, HOME + 24], 60], [0.36, [0.9, 2.6, HOME + 2.6], [0, 1.1, 18], 64], [0.62, [3.1, 3.7, 17.4], [0, 1.0, 17.2], 64], [0.84, [2.6, 2.2, 22.4], [-0.1, 1.7, 16.2], 60], [1, [0, 0, 0], [0, 0, 0], 58]];
+  /** Полёт от кресла до первого кадра: сквозь стекло, над машиной, разворот к паре. Первая точка — ровно глаза водителя, взгляд прямо по капоту. */
+  const PATH: [number, [number, number, number], [number, number, number], number][] = [[0, [0, 1.317, HOME - 1.47], [0, 1.851, HOME + 8.284], 58], [0.15, [0, 1.36, HOME - 0.35], [0, 1.80, HOME + 9.4], 60], [0.36, [0.9, 2.6, HOME + 2.6], [0, 1.1, 18], 64], [0.62, [3.1, 3.7, 17.4], [0, 1.0, 17.2], 64], [0.84, [2.6, 2.2, 22.4], [-0.1, 1.7, 16.2], 60], [1, [0, 0, 0], [0, 0, 0], 58]];
   function flight(f: number): Pose {
     const end = pose(0), keys = PATH.map((k) => k[0] === 1 ? { t: 1, s: end.s, eye: end.eye, aim: end.aim, fov: end.fov } : { t: k[0], s: end.s, eye: [k[1][0], k[1][1], k[1][2] - end.s] as Pose["eye"], aim: [k[2][0], k[2][1], k[2][2] - end.s] as Pose["aim"], fov: k[3] }); return script(keys)(f);
   }
@@ -136,7 +137,7 @@ export async function stage(o: Options) {
     // Машина.
     const x = road.x(s), nose = road.turn(s); basis(s, x, nose, M); auto.group.quaternion.setFromRotationMatrix(M); spot(s, 0, 0, auto.group.position); auto.group.rotateX(road.slope(s)); auto.update(s, clamp((road.turn(s + 2.2) - nose) * 1.5, -0.5, 0.5), clamp(Math.abs(speed) / 7), now); auto.beam.value = night; auto.group.visible = p.space < 0.75; auto.group.updateMatrixWorld(true);
     if (Math.abs(speed) > 1.5 && night > 0.35 && Math.random() < 0.5) { spot(s - 2.2, (Math.random() - 0.5) * 1.6, 0.15 + Math.random() * 0.3, v); fire.add({ x: v.x, y: v.y, z: v.z, life: 0.8 + Math.random() * 0.8, s: 0.035, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: (Math.random() - 0.5) * 0.6, drag: 1.2, r: 1.2, g: 0.8, b: 0.4 }); }
-    things.update(now, s, p.space); { const g = things.names, q = g.userData.q as T.Quaternion | undefined; if (q) { g.quaternion.copy(q); g.rotateY(0.05 * Math.sin(time * 0.6)); g.rotateX(0.025 * Math.sin(time * 0.8 + 1)); } }
+    puffs?.update(p.space); things.update(now, s, p.space); if (told < 1 || phase !== "tale") gild(phase === "tale" ? 1 : phase === "fly" ? clamp((now - began) / (skipped ? QUICK : FLY)) : 0); { const g = things.names, q = g.userData.q as T.Quaternion | undefined; if (q) { g.quaternion.copy(q); g.rotateY(0.05 * Math.sin(time * 0.6)); g.rotateX(0.025 * Math.sin(time * 0.8 + 1)); } }
     if (air) { M.lookAt(cam.position, v.set(0, 0, 0), heroUp); basis(s, 0, 0, M); M.setPosition(cam.position); air.u.frame.value.copy(M); air.u.shift.value.set(p.eye[0], p.eye[1], -(s + p.eye[2])); air.u.many.value = (1 - 0.72 * night) * (1 - span(p.space, 0.05, 0.2)); air.mesh.visible = air.u.many.value > 0.02; }
     world.group.visible = p.space < 0.97; world.sow(cam, high ? 1 : 0.7, p.eye[1] > 12 ? 60 : 27); world.group.traverse((q) => { if (q.name === "water") q.visible = p.space < 0.8; });
     if (cosmos) { const near = new Set(p.space > 0.85 ? [] : world.sectors.filter((q: Sector) => q.group.visible).map((q) => q.name)); if (p.space > 0.85) world.group.visible = false; cosmos.show(s > 330 ? Math.max(0.01, p.space) : 0, near); const on = span(told, leg("space") + 0.5, leg("space") + 0.95); v.copy(cam.position).normalize(); cosmos.wear(on, v, new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), now); if (on > 0.96 && !rung) { rung = true; flash = 1.2; celebrate(); } if (on < 0.7) rung = false; if (on > 0.98 && Math.random() < 0.012 * dt) celebrate(0.5); }
@@ -147,6 +148,16 @@ export async function stage(o: Options) {
     shade!.cast(r, (1 - night) * 0.9);
     r.setRenderTarget(null); r.clear(); r.render(scene, cam); if (cab) drawCabin(now, dt, phase === "wipe", p);
     guard(now);
+  }
+  /** Золотые имена распахиваются одно за другим, каждое — с россыпью искр. */
+  let lit = 0;
+  function gild(f: number) {
+    const g = things!.names; g.visible = g.visible && f > 0.6; if (!g.visible) { if (f <= 0) lit = 0; return; }
+    g.children.forEach((c, i) => {
+      const m = c as T.Mesh, base = (m.userData.k ??= m.scale.x) as number, k = clamp((f - [0.70, 0.765, 0.80][i]) / 0.17), q = k - 1, e = k <= 0 ? 0.001 : 1 + 2.1 * q * q * q + 1.1 * q * q;
+      m.scale.setScalar(base * Math.max(0.001, e)); m.rotation.y = (1 - k) * (1 - k) * -2.4; m.visible = k > 0;
+      if (k > 0.3 && lit === i && f < 1) { lit++; m.updateWorldMatrix(true, false); const n = high ? 46 : 26, b = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!); for (let j = 0; j < n; j++) { v.set(mix(b.min.x, b.max.x, Math.random()), mix(b.min.y, b.max.y, Math.random()), 0.1).applyMatrix4(m.matrixWorld); const d = new T.Vector3().randomDirection().multiplyScalar(0.5 + Math.random() * 1.5); fire.add({ x: v.x, y: v.y, z: v.z, vx: d.x, vy: d.y, vz: d.z, drag: 1.6, life: 0.7 + Math.random() * 1.2, s: 0.035 + Math.random() * 0.05, r: 1.5, g: 1.05, b: 0.5, twinkle: 0.8 }); } }
+    });
   }
   function celebrate(k = 1) { if (!cosmos) return; cosmos.stone.getWorldPosition(v); const n = Math.round((high ? 260 : 140) * k); for (let i = 0; i < n; i++) { const d = new T.Vector3().randomDirection(), q = 14 + Math.random() * 34, w = Math.random(); fire.add({ x: v.x + d.x * 9, y: v.y + d.y * 9, z: v.z + d.z * 9, vx: d.x * q, vy: d.y * q, vz: d.z * q, drag: 0.7, life: 1.2 + Math.random() * 1.8, s: 1.1 + Math.random() * 1.6, r: 1.4, g: 1 + w * 0.3, b: 0.55 + w * 0.8, twinkle: 0.7 }); } }
 
@@ -159,9 +170,9 @@ export async function stage(o: Options) {
   const homeM = new T.Matrix4(); function home() { basis(HOME, road.x(HOME), road.turn(HOME), homeM); homeM.setPosition(spot(HOME, 0, 0, v)); return homeM; }
 
   // ————— сторож плавности: если телефон не успевает, картинка становится чуть мягче, но не дёргается —————
-  let from = 0, frames = 0, slow = 0, trial = 0, before = 0;
+  let from = 0, frames = 0, slow = 0, trial = 0, before = 0, rest = false;
   function guard(now: number) {
-    frames++; if (!from || now - from > 4000) { from = now; frames = 0; return; } if (now - from < 1000) return; const fps = (frames * 1000) / (now - from); from = now; frames = 0; if (hold) return;
+    if (rest || hold) { from = 0; return; } frames++; if (!from || now - from > 4000) { from = now; frames = 0; return; } if (now - from < 1000) return; const fps = (frames * 1000) / (now - from); from = now; frames = 0;
     // Мягче не помогло — значит, телефон сам держит 30 кадров (режим экономии): возвращаем чёткость и больше не трогаем.
     if (trial) { if (trial < 0) { trial = -trial; return; } if (fps < trial * 1.12) { size.max = before; hold = true; resize(); } trial = 0; return; }
     slow = fps < 43 ? slow + 1 : 0; const low = high ? 1.1 : 0.9; if (slow < 3 || size.dpr <= low) return; slow = 0; before = size.dpr; size.max = Math.max(low, size.dpr * 0.75); trial = -fps; resize();
@@ -179,7 +190,7 @@ export async function stage(o: Options) {
     skip() { skipped = true; },
     /** Сразу в рассказ, без вступления (для проверок и возвращения). */
     jump(t: number) { phase = "tale"; cab?.dispose(); cab = null; told = t; was = NaN; },
-    colours: (list: string[]) => world?.colours(list), spin(d: number) { spin += d; spinV = d; }, steady(v2: boolean) { hold = v2; },
+    colours: (list: string[]) => world?.colours(list), spin(d: number) { spin += d; spinV = d; }, /** Кадры намеренно идут реже: сторож не вмешивается. */ steady(v2: boolean) { rest = v2; },
     get twirl() { return pose(tale.at).space > 0.9; },
     dispose() { cab?.dispose(); shade?.dispose(); r.dispose(); },
   };

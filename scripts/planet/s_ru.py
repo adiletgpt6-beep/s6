@@ -159,8 +159,22 @@ def quay(p, y, s):
         p.solid(bar(a, b, y - 0.24 - s * 0.16, y + 0.24 - s * 0.16, 0.62, 0.76), TRIM())
 
 
+def abutment(p, y, s):
+    """Въезд на створку: мостовая доходит до самого шарнира, под ней гранитная стенка."""
+    gran, n = brick("#b09a86", "#c9b49d", "#8a7763", 0.8, 0.36, 0.014, "xz", 0.6), 9
+    ys = np.linspace(y - s * 1.25, y - s * 0.015, n); top = land.Z(p.s0 + ys); i = np.arange(n - 1)
+    v = np.concatenate([np.stack([np.full(n, x), ys, top + 0.010], 1) for x in (-2.62, -0.9, 0.9, 2.62)])
+    f = np.concatenate([np.stack([i + c * n, i + (c + 1) * n, i + 1 + (c + 1) * n, i + 1 + c * n], 1) for c in range(3)])
+    p.solid((v, f if s > 0 else f[:, ::-1]), DECK(), dense=1.2)
+    z = float(top[-1]) + 0.010
+    p.solid(bar(-3.75, 3.75, min(y - s * 0.02, y - s * 0.30), max(y - s * 0.02, y - s * 0.30), -2.6, z - 0.012), gran)
+    for sx in (-1, 1):
+        a, b = sorted((sx * 2.62, sx * 24)); p.solid(bar(a, b, min(y - s * 0.02, y - s * 1.1), max(y - s * 0.02, y - s * 1.1), -0.4, 0.022), gran)
+
+
 def build(p):
     drawbridge(p)
+    abutment(p, 14.0, 1); abutment(p, 26.0, -1)
     quay(p, 14.0, 1); quay(p, 26.0, -1)
     p.water(-40, 40, 13.9, 26.1, land.CANAL, 60, 14, 1.0)
     mansion(p, 0.8, 6.4, -1, 5.2, "#7cc0b8", style=1)
