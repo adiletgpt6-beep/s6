@@ -138,7 +138,7 @@ void main(){
       }
       if (moved) meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
     },
-    dispose() { scene.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as T.Material).dispose(); } }); still.dispose(); moving.dispose(); },
+    dispose() { scene.traverse((o) => { const m = o as T.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as T.Material).dispose(); } }); for (const q of [still, moving]) { q.dispose(); (q.image as ImageBitmap | undefined)?.close?.(); } },
   };
 }
 void ({} as Plane);

@@ -18,6 +18,8 @@ export function shadow(car: T.Object3D, size = 256) {
       const hide: T.Object3D[] = []; car.traverse((o) => { const m = (o as T.Mesh).material as T.Material | undefined; if (o.visible && m?.transparent) { o.visible = false; hide.push(o); } });
       r.setRenderTarget(target); r.setClearColor(0x000000, 1); r.clear(); r.render(scene, eye); r.setRenderTarget(null); r.setClearColor(clear, alpha); hide.forEach((o) => { o.visible = true; }); scene.overrideMaterial = null; parent?.add(car);
     },
+    /** Видеопамять пришла пустой: силуэт нужно снять заново. */
+    again() { was.setScalar(9); },
     dispose() { target.dispose(); black.dispose(); },
   };
 }

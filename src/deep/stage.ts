@@ -31,15 +31,26 @@ export type Options = { canvas: HTMLCanvasElement; /** Полное качест
 export type Steps = { fly(fast: boolean): void; land(fast: boolean): void; sound(kind: Sound): void };
 export type Stage = Awaited<ReturnType<typeof stage>>;
 export async function stage(o: Options) {
-  const base = o.base ?? "/deep/", signal = o.signal, r = new T.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
-  r.autoClear = false; r.info.autoReset = false; r.setClearColor(0xf3d9d6, 1);
+  const base = o.base ?? "/deep/", signal = o.signal; let shade: ReturnType<typeof shadow> | null = null, canvas = o.canvas, lost = 0, r = brush(canvas);
+  /** Телефон может отобрать видеопамять, пока гость в другом приложении. Обычно она возвращается сама, пустой. */
+  function brush(on: HTMLCanvasElement) {
+    const r = new T.WebGLRenderer({ canvas: on, antialias: true, powerPreference: "high-performance", stencil: false }); r.autoClear = false; r.info.autoReset = false; r.setClearColor(0xf3d9d6, 1);
+    on.addEventListener("webglcontextlost", () => { lost = -1; }); on.addEventListener("webglcontextrestored", () => { lost = 0; shade?.again(); }); return r;
+  }
+  /** Пустой холст браузер красит в белый: прячем его, под ним снимок салона или ночное небо. */
+  let veiled = false; const veil = (on: boolean) => { veiled = on; document.documentElement.classList.toggle("lost", on); };
+  /** Память не вернули: та же сцена продолжается на новом холсте. */
+  function renew(now: number) {
+    lost = now; const next = canvas.cloneNode(false) as HTMLCanvasElement;
+    try { const old = r; r = brush(next); canvas.replaceWith(next); canvas = next; old.dispose(); lost = 0; shade?.again(); resize(); } catch (e) { console.warn("видеопамять", e); }
+  }
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 0.462, NEAR, 420), inner = new T.PerspectiveCamera(58, 0.462, 0.04, 60), pose = script(), size = { w: 390, h: 844, dpr: 1, max: o.high() ? 2 : 1.5 }; let high = o.high();
   const [cabinPack, still, moving] = await Promise.all([unpack(base + "cabin.bin", signal), picture(base + "cabin.webp", signal), picture(base + "cabin-b.webp", signal)]);
   high = o.high(); if (!high) size.max = 1.5;
   let cab: Cabin | null = cabin(cabinPack, still, moving, 900);
 
   // ————— мир приходит, пока гость читает обложку —————
-  let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, cosmos: Space | null = null, shade: ReturnType<typeof shadow> | null = null, air: ReturnType<typeof drift> | null = null, puffs: ReturnType<typeof clouds> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
+  let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, cosmos: Space | null = null, air: ReturnType<typeof drift> | null = null, puffs: ReturnType<typeof clouds> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
   const fire = sparks(high ? 1600 : 900), lamps = new Map<string, T.Points>(), busy = new Set<string>(), names = MOODS.map((m) => m.name); const fog = mist(); let range: ReturnType<typeof peaks> | null = null; scene.add(sky(), fire.mesh, fog.mesh);
   const pause = () => new Promise<void>((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => ok())));
   async function add(name: string) {
@@ -89,7 +100,7 @@ export async function stage(o: Options) {
   /** Обычный кадр рассказа. */
   function place(p: Pose, s: number) { shoot(cam, p, s); const t = tall(p.fov), a = t * (size.w / size.h), h = Math.max(0, p.eye[1]); lens.l = -a; lens.r = a; lens.t = t; lens.b = -t; frustum(cam, h > 20 ? 2 : NEAR, h > 20 ? 1400 : 420, lens); cam.updateMatrixWorld(); }
   function resize() {
-    const w = o.canvas.clientWidth || innerWidth, h = o.canvas.clientHeight || innerHeight; size.w = w; size.h = h; size.dpr = Math.min(devicePixelRatio || 1, size.max); r.setPixelRatio(size.dpr); r.setSize(w, h, false);
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; size.w = w; size.h = h; size.dpr = Math.min(devicePixelRatio || 1, size.max); r.setPixelRatio(size.dpr); r.setSize(w, h, false);
     if (things) { layout(); } was = NaN;
   }
   /** Имена висят над машиной ровно поперёк взгляда и занимают почти всю ширину кадра. */
@@ -113,6 +124,10 @@ export async function stage(o: Options) {
 
   /** t — место в рассказе: номер главы и доля внутри неё. */
   function frame(now: number, dt: number, t: number) {
+    if (lost) { if (lost < 0) { lost = now; veil(true); } else if (now - lost > 1600) renew(now); }
+    draw(now, dt, t); if (veiled && !lost) veil(false);
+  }
+  function draw(now: number, dt: number, t: number) {
     tale.at = t; const sec = Math.min(0.05, dt / 60), time = now / 1000; light.time.value = time % 4000; r.info.reset(); last = now;
     if (phase === "cover") { life = 0; turn *= 0.9; drawCabin(now, dt, true); return; }
     if (phase === "start") {
@@ -205,7 +220,7 @@ export async function stage(o: Options) {
 
   resize();
   return {
-    renderer: r, scene, cam, load, frame, resize, speak, count, tale, fire,
+    get renderer() { return r; }, scene, cam, load, frame, resize, speak, count, tale, fire,
     /** Все нужные рядом участки уже на месте. */
     get whole() { const at = index(sNow); return !busy.size && sNow >= rear(sNow) && [at, at + 1, at + 2].every((k) => k >= names.length || has(names[k])); },
     get phase() { return phase; }, get ready() { return !!things; }, get info() { return { ...r.info.render, dpr: size.dpr, s: sNow, told, sectors: world?.sectors.map((q) => q.name) }; },
