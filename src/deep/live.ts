@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLSL, light } from "./mood";
 
 export const fog = { value: 1 };
-export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string };
+export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string; gold?: boolean };
 /**
  * n — нормаль и мягкость, c — цвет, m — металл, гладкость, свечение, затенение.
  * sway — GLSL, который двигает точку p (в своей системе); copies — копии с собственным цветом и светом.
@@ -40,6 +40,14 @@ vec3 around(vec3 r,float blur){
  e+=lamp*pow(max(0.,h*.5+.5),5.)*.9;
  return e;
 }
+${o.gold ? `// Ювелирное золото: тёмные и светлые полосы студии вместо бледного неба, по буквам пробегает блик.
+vec3 rich(vec3 r){
+ float b=dot(r,up)*1.25+.30*sin(r.x*4.+r.z*2.6)+.10;
+ vec3 c=mix(vec3(.20,.075,.012),vec3(.92,.50,.11),smoothstep(-.95,-.10,b));
+ c=mix(c,vec3(1.75,1.18,.46),smoothstep(-.05,.42,b));c=mix(c,vec3(.80,.44,.12),smoothstep(.42,.74,b)*.85);c=mix(c,vec3(2.3,1.85,1.15),smoothstep(.80,1.15,b));
+ float w=fract(time*.16)*9.-3.;c+=vec3(2.6,2.2,1.5)*exp(-pow((dot(W-cameraPosition,normalize(cross(up,vec3(.02,.1,1.))))+dot(W-cameraPosition,up)*.6-w)*2.6,2.))*.55;
+ return c*(.42*(dot(low+top,vec3(.33))*.5+dot(beam*seen,vec3(.33))*.38)+.62*night+.10);
+}` : ""}
 void main(){
  vec3 n=normalize(N),v=normalize(V);${o.both && !o.keep ? "if(!gl_FrontFacing)n=-n;" : ""}
  vec3 base=pow(C,vec3(2.2));float ao=M.a,h=dot(n,up),d=dot(n,sun);
@@ -54,9 +62,9 @@ void main(){
  l+=beam*seen*S*.16*max(0.,-d)*vec3(1.,.72,.55)*ao;
  vec3 c=base*l*(1.+.25*S*(1.-ao)*vec3(1.,.4,.3));
  vec3 r=reflect(-v,n);float blur=1.-M.g,f=pow(1.-max(0.,dot(n,v)),5.);
- vec3 e=around(r,blur)*mix(.45,1.,ao);
+ vec3 e=${o.gold ? "mix(around(r,blur),rich(r),M.r)" : "around(r,blur)"}*mix(.45,1.,ao);
  c+=e*(.035+.75*f*M.g)*M.g*(1.-M.r);
- c=mix(c,e*mix(vec3(1.),base*1.25,.82)*(1.+.2*f),M.r);
+ c=mix(c,e*${o.gold ? "mix(vec3(1.),base*1.6,.35)" : "mix(vec3(1.),base*1.25,.82)"}*(1.+.2*f),M.r);
  c+=base*M.b*(.8+2.2*night)+flash*base*(.4+.6*max(0.,h));
  ${o.end ?? ""}
  c=film(c);

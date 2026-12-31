@@ -70,7 +70,7 @@ def thatch():
 
 
 def plaster():
-    return gray(norm(0.5 + 0.030 * blur(1.0) + 0.045 * blur(9) + 0.05 * blur(40), 1.0))
+    return gray(norm(0.5 + 0.045 * blur(1.0) + 0.035 * blur(3) + 0.012 * blur(9), 1.0))
 
 
 # ————— мозаика —————
