@@ -36,17 +36,19 @@ void main(){
  W=w.xyz;N=mat3(instanceMatrix)*q;A=m.a;Y=clamp(position.y/2.4,0.,1.);gl_Position=projectionMatrix*viewMatrix*w;
 }`,
     fragmentShader: `
-varying vec3 N,W;varying float A,Y;
+varying vec3 N,W;varying float A,Y;uniform vec3 moon;
 ${GLSL}
 void main(){
  vec3 n=normalize(N),o=normalize(W),v=cameraPosition-W;float D=length(v),d=dot(n,sun),h=dot(n,o);v/=D;
  // Краски берём прямо из неба этого часа: днём белые с голубой тенью, на закате золотые, ночью сиреневые.
  float dusk=smoothstep(.55,.12,dot(sun,o)),dark=smoothstep(.2,.95,night);
  vec3 shade=mix(mix(v1,v2,.66-.34*dark),vec3(1.),mix(.42,.16,dusk)*(1.-dark)),bright=mix(mix(v3,vec3(1.),mix(.90,.42,dusk)),mix(v2,v3,.35)*1.06,dark);
+ // Ночью облако подсвечено луной: серебристый верх и светлый край рядом с ней.
+ float by=smoothstep(.45,1.,dot(-v,moon))*dark*(1.-space);shade=mix(shade,vec3(.29,.27,.56),dark*.55);bright=mix(bright,vec3(.60,.57,.88),dark*(.35+.35*by));
  float side=smoothstep(-.25,.35,dot(o,sun));shade=mix(shade,mix(vec3(.34,.41,.74),mix(vec3(.24,.28,.55),vec3(.62,.66,.86),side),dawn),space);bright=mix(bright,mix(vec3(.93,.95,1.),mix(vec3(.50,.52,.80),mix(vec3(1.,.80,.66),vec3(1.,.985,.96),smoothstep(.0,.6,dot(o,sun))),side),dawn),space);
  float lit=mix(smoothstep(-.72,.50,d*.60+h*.46),smoothstep(-.45,.75,d),space)*mix(.45,1.,A);
  vec3 c=mix(shade*mix(.90,1.,A),bright,lit);
- float rim=pow(1.-max(0.,dot(n,v)),3.);c+=bright*rim*mix(.10,.26,dusk)*smoothstep(-.4,.9,dot(-v,sun));
+ float rim=pow(1.-max(0.,dot(n,v)),3.);c+=bright*rim*mix(.10,.26,dusk)*smoothstep(-.4,.9,dot(-v,sun))*(1.-.6*dark)+vec3(.66,.64,.80)*pow(rim,.7)*by*.75;
  // Даль и низ тают в небе.
  vec3 s=dome(dot(-v,up)+.05);c=mix(c,s,clamp(.0062*D-.06,0.,.42)*(1.-space));c=mix(c,s,.30*smoothstep(.30,0.,Y)*(1.-space));
  c=min(c,vec3(1.));

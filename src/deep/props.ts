@@ -41,12 +41,13 @@ export function props(pack: Pack, o: { half: boolean }) {
   const air = AIR.map(([s, x, h, k], i) => { const m = new T.Mesh(shapes[i % 3], glow); stand(m, s, x, h, i * 2.1); m.scale.setScalar(k); sky.add(m); return { m, s, x, h, i }; });
 
   // ————— птицы: крыло машет тем сильнее, чем дальше от тела —————
-  const flock = (name: string, speed: number, deep: number, spots: { s: number; x: number; h: number; r: number; k: number; v: number }[]) => {
-    const geo = shape(name), mat = live({ both: true, tint: true, uniforms: {}, extra: "attribute float id;", sway: `float wg=c.a,fl=sin(time*${speed.toFixed(1)}+id*7.),gd=smoothstep(-.6,.5,sin(time*.55+id*3.));p.y+=wg*wg*fl*${deep.toFixed(2)}*gd+wg*.05;p.x*=1.-wg*.16*abs(fl)*gd;` });
+  const flock = (name: string, speed: number, deep: number, spots: { s: number; x: number; h: number; r: number; k: number; v: number }[], end = "") => {
+    const geo = shape(name), mat = live({ both: true, tint: true, end, uniforms: {}, extra: "attribute float id;", sway: `float wg=c.a,fl=sin(time*${speed.toFixed(1)}+id*7.),gd=smoothstep(-.6,.5,sin(time*.55+id*3.));p.y+=wg*wg*fl*${deep.toFixed(2)}*gd+wg*.05;p.x*=1.-wg*.16*abs(fl)*gd;` });
     mat.fragmentShader = mat.fragmentShader.replace("attribute float id;", ""); 
     return spots.map((b, i) => { const g = geo.clone(); g.setAttribute("id", new T.BufferAttribute(new Float32Array(g.attributes.position.count).fill(i), 1)); const m = new T.Mesh(g, mat); m.scale.setScalar(b.k); group.add(m); return { m, ...b, i }; });
   };
-  const doves = flock("dove", 13, 0.42, [0, 1, 2, 3, 4, 5, 6].map((i) => ({ s: 12 + (i * 5) % 11, x: Math.sin(i * 2.4) * 3.2, h: 4.4 + (i % 3) * 1.1, r: 2.2 + (i % 4) * 0.8, k: 0.95, v: (i % 2 ? 1 : -1) * (0.42 + 0.06 * i) })));
+  const doves = flock("dove", 13, 0.42, [0, 1, 2, 3, 4, 5, 6].map((i) => ({ s: 12 + (i * 5) % 11, x: Math.sin(i * 2.4) * 3.2, h: 4.4 + (i % 3) * 1.1, r: 2.2 + (i % 4) * 0.8, k: 0.95, v: (i % 2 ? 1 : -1) * (0.42 + 0.06 * i) })),
+    "c=mix(c,(vec3(dot(c,vec3(.3,.5,.2)))+.09*dot(beam*seen,vec3(.33)))*vec3(1.2,1.24,1.32),.85);");
   const eagles = flock("eagle", 3.2, 0.16, [{ s: 146, x: -4, h: 8, r: 5.5, k: 2.6, v: 0.24 }, { s: 152, x: 6, h: 10, r: 7, k: 2.3, v: -0.2 }]);
 
   // ————— столбы с приветствием на языке страны —————

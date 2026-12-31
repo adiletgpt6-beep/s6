@@ -5,7 +5,7 @@ import "@fontsource/literata/400-italic.css";
 import "./styles.css";
 import { LANGS, LANG_NAMES, isLang, latin, wedding, worlds, type Lang } from "./config";
 import { dayMonth, deadline, local, t, weekday, type Key } from "./i18n";
-import { $, $$, measure, start, track, view } from "./engine";
+import { $, $$, fitWords, measure, onMeasure, start, track, view } from "./engine";
 import { calm, device, isLevel, pick, type Level } from "./quality";
 import { greeting, readGuest } from "./guest";
 import * as admin from "./admin";
@@ -57,7 +57,7 @@ function speak() {
   $("#lang-now").textContent = lang.toUpperCase();
   $$("#langs button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.lang === lang)));
   paintQuality(); rsvp.speak(lang); if (document.querySelector("#shop")) shop.speak(lang);
-  void deep?.words({ names, date: [`${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`, String(d.getUTCFullYear())], script: !HAND.test(names.join("")), places: worlds.map((w) => [w.hello, w.place]) }); tick();
+  void deep?.words({ names, date: [`${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`, String(d.getUTCFullYear())], script: !HAND.test(names.join("")), places: worlds.map((w) => [w.hello, w.place]) }); tick(); fitWords("[data-greet]");
 }
 function tick() {
   const s = Math.max(0, Math.floor((+new Date(wedding.date) - Date.now()) / 1000)), v = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];
@@ -149,6 +149,7 @@ function reveal() {
 root.classList.add("locked"); if (calm()) root.classList.add("calm");
 history.scrollRestoration = "manual";
 for (const id of ["hero", "route", "rsvp", "finale"]) track("#" + id, () => {});
+onMeasure(() => fitWords("[data-greet]")); void document.fonts.ready.then(() => fitWords("[data-greet]"));
 measure(); if (flat()) painted(); else raise();
 addEventListener("resize", () => { if (stage === "cover") { measure(); if (flat() && !calm()) opening.fit(); } });
 rsvp.mount(guest.name); shop.mount(); menu(); speak(); admin.track("view"); tick(); setInterval(tick, 1000);

@@ -115,6 +115,8 @@ void main(){vec3 c=texture2D(map,U).rgb;float s=U.y*len,road=smoothstep(2.34,2.1
 void main(){vec3 c=texture2D(map,U).rgb;float q=floor(E.z+.5);vec3 t=texture(tiles,vec3(E.xy,max(0.,q-1.))).rgb;
  // Слои до шестого — рельеф кладки, дальше — краска мозаики.
  c*=q<.5?vec3(1.):q<1.5?mix(vec3(1.),t*2.,.42):q<6.5?mix(vec3(1.),t*2.,.60):q<7.5?mix(vec3(1.),t*2.,.26):q<90.?t*1.09:palette[int(clamp(q-101.,0.,4.))]*1.06;
+ // Окна ночью светятся янтарём, а не лимоном.
+ c=mix(c,vec3(1.,.81,.47),smoothstep(.80,.95,min(c.r,c.g))*smoothstep(.80,.62,c.b)*night*.85);
  gl_FragColor=vec4(haze(shade(c,W),W),1.);}`,
   });
   const farOf = new T.ShaderMaterial({

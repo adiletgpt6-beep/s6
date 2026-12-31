@@ -90,7 +90,7 @@ def atelier(p, y0, y1, x):
     # Вывеска.
     a, b = -WW - 0.42, w / 2 - 0.1
     S(bar(-w / 2 + 0.1 if False else a, b, -0.1, 0.20, 3.17, H), wood); S(bar(a - 0.05, b + 0.05, -0.1, 0.34, H, H + 0.13), wood); S(bar(a, b, 0.20, 0.215, 3.42, 3.45), gold); S(bar(a, b, 0.20, 0.215, H - 0.07, H - 0.04), gold)
-    p.live(move(words("ATELIER", 0.46, 0.06, bevel=0.007), m @ place((a + b) / 2, 0.24, 3.50, math.pi)), GOLD(), smooth_=False)
+    p.live(move(words("ATELIER", 0.46, 0.06, bevel=0.007), m @ place((a + b) / 2, 0.24, 3.50, math.pi)), mat("signlight", "#ffd88c", 0.3, 0.35, 0.0, "#ffcf7a", 0.5), smooth_=False)
     # Дверь справа от витрины.
     dx = (WW + 0.42 + w / 2) / 2
     S(bar(WW + 0.42, w / 2, -0.4, -0.12, 0.0, 3.17), wood); S(pane(0.86, 2.35), LIT(2.0), d=1.0, uv=None) if False else p.solid(pane(0.80, 1.75), LIT(2.2), at=m @ place(dx, -0.10, 1.05)); p.solid(frame(0.86, 2.55, 0.10, 0.12), wood, at=m @ place(dx, -0.12, 0.42))

@@ -10,7 +10,7 @@ import { CUT, leg, line } from "./story";
 const READING = 17;
 export type Show = "" | "play" | "pause" | "end";
 export function film(o: { spot(v: number): number; where(y: number): number; now(): number }) {
-  const mini = $("#film"), root = document.documentElement, buttons = () => $$<HTMLButtonElement>("[data-film]");
+  const mini = $("#film"), root = document.documentElement, buttons = () => $$<HTMLButtonElement>("button[data-film]");
   let show: Show = "", raf = 0, last = 0, clock = 0, pace = 0, want = 0, foreign = 0, lock: Promise<WakeLockSentinel | null> | undefined, x: number[] = [], place: (v: number) => number = () => 0, shape = "";
   const paint = (s: Show) => { show = s; root.dataset.film = s; mini.hidden = s !== "play" && s !== "pause"; mini.setAttribute("aria-pressed", String(s === "play")); };
   const outline = () => [root.scrollHeight, innerHeight, innerWidth, root.lang].join();
@@ -32,7 +32,7 @@ export function film(o: { spot(v: number): number; where(y: number): number; now
   function pause() { if (show !== "play") return; halt(); paint("pause"); }
   function play(again: boolean) { halt(); survey(); if (again) { clock = 0; go(0); } else seek(); paint("play"); roll(); }
   // Касание принадлежит гостю: страница останавливается под пальцем, кнопки на карточках работают как всегда.
-  const own = (e: Event) => !!(e.target as Element | null)?.closest?.("[data-film],#film"), touch = (e: Event) => { if (!own(e)) pause(); };
+  const own = (e: Event) => !!(e.target as Element | null)?.closest?.("button[data-film],#film"), touch = (e: Event) => { if (!own(e)) pause(); };
   for (const n of ["touchstart", "pointerdown", "wheel"]) addEventListener(n, touch, { passive: true });
   addEventListener("keydown", (e) => { if (show !== "play" || own(e) || ["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) return; if ([" ", "Enter"].includes(e.key)) e.preventDefault(); pause(); });
   document.addEventListener("visibilitychange", () => { if (show !== "play") return; if (document.hidden) halt(); else roll(); });

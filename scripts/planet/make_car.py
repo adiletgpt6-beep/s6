@@ -72,6 +72,9 @@ turned = join(*((rim_[0] @ m[:3, :3].T + m[:3, 3], rim_[1]) for m in wheels))
 ao = vertex_ao([body[:2], arm[:2], can[:2], turned])
 n = len(rim_[0])
 ao[3] = np.mean([ao[3][k * n : k * n + n] for k in range(4)], 0)
+# Кожа, ткань и лепестки просвечивают: в глубокой тени они теплеют, но не чернеют.
+for k, g in enumerate((body, arm)):
+    ao[k] = np.maximum(ao[k], 0.52 * smooth(0.04, 0.22, g[5]))
 
 # Тень под машиной: мягкое пятно на дороге.
 s = bpy.context.scene

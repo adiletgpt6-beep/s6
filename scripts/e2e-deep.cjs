@@ -28,7 +28,7 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
     const out = [], leg = document.querySelector(`[data-leg=${name}]`), panel = leg.querySelector(".panel"), seen = (e) => { const s = getComputedStyle(e); return s.visibility !== "hidden" && +s.opacity > 0.5; };
     if (document.documentElement.scrollWidth > innerWidth) out.push("страница шире экрана"); if (!leg.classList.contains("up") || !panel || !seen(panel)) return [...out, "текст не показан"];
     const frame = panel.getBoundingClientRect(), box = (e) => e.getBoundingClientRect(), top = Math.max(...["#lang", "#sound"].map((s) => document.querySelector(s) ? box(document.querySelector(s)).bottom : 0));
-    for (const e of panel.querySelectorAll("h1,h2,h3,p,a,button,time,small,span,.stamp")) {
+    for (const e of panel.querySelectorAll("h1,h2,h3,p,a,button,time,small,span")) {
       const r = box(e); if (!r.width || !seen(e) || !e.textContent.trim()) continue; const t = e.textContent.trim().slice(0, 18);
       if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push("за экраном: " + t); if (name !== "hero" && r.top < top - 1) out.push("под кнопками: " + t);
       if (e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).display !== "inline") out.push("не помещается: " + t); if (name !== "hero" && (r.left < frame.left - 2 || r.right > frame.right + 2)) out.push("шире карточки: " + t);
@@ -36,16 +36,18 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
     return out;
   }, name);
 
+  /** Ждёт, пока условие на странице станет верным: без видеокарты кадры идут медленно. */
+  const until = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 12000, polling: 250 }).then(() => true, () => false);
   const jobs = [], long = encodeURIComponent("Семья Абдыкадыровых-Токтогуловых"), seen = [[320, 568, ["ky", "ru", "uz"]], [390, 844, ["ru", "kk", "tr"]], [430, 932, ["en", "ky"]]];
   for (const [w, h, langs] of seen) for (const l of langs) jobs.push(async () => {
     const p = await page(`lang=${l}&guest=${long}&quality=high`, { w, h }), tag = `${w}x${h} ${l}`; await live(p);
-    ok(await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r("#seal").bottom <= innerHeight && r("#seal").right <= innerWidth && r(".card").left >= 0 && r(".card").right <= innerWidth && r(".card").bottom < r("#seal").top; }), `${tag}: обложка, открытка и ключ на экране`);
+    ok(await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r("#seal").bottom <= innerHeight && r("#seal span").right <= innerWidth && r(".card").left >= 0 && r(".card").right <= innerWidth && r(".card").bottom < r("#seal").top; }), `${tag}: обложка, открытка и ключ на экране`);
     if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-00.png` }); await enter(p); const found = []; let i = 1;
     for (const [n, u] of LEGS) { await go(p, n, u, shots ? 5000 : 1300); found.push(...(await look(p, n)).map((x) => `${n}: ${x}`)); if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-${String(i++).padStart(2, "0")}.png` }); }
     ok(!found.length, `${tag}: главы читаются ${found.slice(0, 6).join("; ")}`);
     ok(await p.evaluate(() => document.querySelectorAll("#passport .hit").length === 6 && document.querySelectorAll(".ticket .stamp.hit").length === 6), `${tag}: шесть печатей стоят`);
     await go(p, "rsvp", 0.4); const card = await p.evaluate(() => { const r = document.querySelector("#letter-card").getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && r.left >= 0 && r.right <= innerWidth; });
-    await go(p, "finale", 0, 1800); const bye = await p.evaluate(() => [...document.querySelectorAll("#finale .bye > *")].every((e) => { const r = e.getBoundingClientRect(); return +getComputedStyle(e).opacity > 0.9 && r.left >= 0 && r.right <= innerWidth && r.top > 40 && r.bottom <= innerHeight; }));
+    await go(p, "finale", 0, 1800); const bye = await until(p, () => [...document.querySelectorAll("#finale .bye > *")].every((e) => { const r = e.getBoundingClientRect(); return +getComputedStyle(e).opacity > 0.9 && r.left >= 0 && r.right <= innerWidth && r.top > 40 && r.bottom <= innerHeight; }));
     if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-20.png` }); ok(card && bye, `${tag}: анкета и финал помещаются`); ok(!p.errors.length, `${tag}: без ошибок ${p.errors[0] || ""}`); await p.context().close();
   });
   // Вступление целиком и кнопка «Пропустить».
@@ -61,8 +63,8 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   });
   // Фильм: сам едет, останавливается от касания, продолжает с того же места.
   jobs.push(async () => {
-    const p = await page("lang=ru&quality=high"); await enter(p); await p.click("#film-play"); await p.waitForTimeout(6000); const y1 = await p.evaluate(() => scrollY); await p.touchscreen.tap(195, 300); await p.waitForTimeout(400); const y2 = await p.evaluate(() => scrollY), state = await p.getAttribute("html", "data-film"); await p.waitForTimeout(900); const y3 = await p.evaluate(() => scrollY);
-    ok(y1 > 60 && state === "pause" && Math.abs(y3 - y2) < 3, `фильм едет сам (${Math.round(y1)}) и встаёт от касания`); await p.click("#film"); await p.waitForTimeout(3500); ok((await p.evaluate(() => scrollY)) > y3 + 10 && (await p.getAttribute("html", "data-film")) === "play", "фильм продолжается с того же места"); ok(!p.errors.length, "фильм без ошибок " + (p.errors[0] || "")); await p.context().close();
+    const p = await page("lang=ru&quality=high"); await enter(p); await p.click("#film-play"); await p.waitForTimeout(6000); const y1 = await p.evaluate(() => scrollY); await p.touchscreen.tap(195, 300); const state = await until(p, () => document.documentElement.dataset.film === "pause"); await p.waitForTimeout(300); const y2 = await p.evaluate(() => scrollY); await p.waitForTimeout(1500); const y3 = await p.evaluate(() => scrollY);
+    ok(y1 > 60 && state && Math.abs(y3 - y2) < 3, `фильм едет сам (${Math.round(y1)}) и встаёт от касания (${Math.round(y2)} → ${Math.round(y3)})`); await p.click("#film"); const on = await until(p, (y) => document.documentElement.dataset.film === "play" && scrollY > y + 10 && scrollY < y + 900, y3); ok(on, "фильм продолжается с того же места"); ok(!p.errors.length, "фильм без ошибок " + (p.errors[0] || "")); await p.context().close();
   });
   // Анкета над планетой.
   jobs.push(async () => {

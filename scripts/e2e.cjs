@@ -8,6 +8,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   /** Эти проверки — о рисованной версии: объёмную выключаем, её проверяет e2e-deep. */
   async function page(q, o = {}) {
     const c = await b.newContext({ viewport: { width: o.w || 390, height: o.h || 844 }, isMobile: true, hasTouch: true, reducedMotion: o.calm ? "reduce" : "no-preference" }), p = await c.newPage();
+    await p.addInitScript(() => { delete window.WebGL2RenderingContext; });
     p.errors = []; p.on("pageerror", (e) => p.errors.push(e.message)); if (o.block) await p.route(o.block, (r) => o.hang ? undefined : r.abort());
     // Рабочая админка подменена: проверка не оставляет следов в настоящей базе.
     p.sent = []; await p.route("**/api/invitation**", (r) => { if (r.request().method() === "POST") { p.sent.push(r.request().postDataJSON()); return r.fulfill({ status: 204 }); } const inv = r.request().url().includes("invitation="); return r.fulfill({ json: inv ? { name: "Айбек Маматов", reply: null } : {} }); });

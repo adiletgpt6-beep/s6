@@ -11,12 +11,12 @@
 /* Первый кадр: имена уже стоят в небе золотом, на странице остаются подпись и кнопка */
 .deep #hero{height:calc(var(--n)*var(--vh)*100);background:none}.deep #hero:after{content:none}
 .deep #hero .panel{inset:0;left:0;right:0;translate:none}.deep.locked #hero .panel{opacity:0}
-.deep #hero .kicker{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:62px;right:62px;height:46px;display:flex;align-items:center;justify-content:center;font-size:3.5rem;line-height:1.15;letter-spacing:.06em;color:#fff;text-shadow:0 0 .3rem #1b4f9455,0 .2rem 1.6rem #1b4f94}
+.deep #hero .kicker{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:62px;right:62px;height:46px;display:flex;align-items:center;justify-content:center;font-size:3.5rem;line-height:1.15;letter-spacing:.06em;color:#fff;text-shadow:0 0 .4rem #12386e88,0 .1rem 1.8rem #12386e}
 .deep #hero h1{position:absolute;inset:14% 10% auto;height:22%;overflow:hidden;opacity:0}
 .reel{display:inline-flex;align-items:center;gap:2.2rem;min-height:50px;padding:0 5.4rem 0 1.6rem;border-radius:99px;font-size:4.5rem;color:#2b2110;background:linear-gradient(100deg,#fff6df,#ffe1a0 55%,#f3c566);box-shadow:0 1rem 3.4rem #1a120833,inset 0 0 0 1px #fff8e6}.reel:active{scale:.97}
 .reel i{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#fff3dc;background:var(--green)}.reel svg{width:20px;margin-left:2px}.reel i:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 2px var(--green);animation:ring 2.4s infinite}
 #film-play{position:absolute;left:50%;translate:-50%;bottom:calc(var(--vh)*2.4 + 34px + env(safe-area-inset-bottom));white-space:nowrap}.demo #film-play{bottom:calc(74px + 34px + env(safe-area-inset-bottom))}
-.deep .cue{bottom:calc(var(--vh)*1.4 + env(safe-area-inset-bottom));font-size:3.4rem;transition-delay:.6s}.deep.demo .cue{bottom:calc(70px + env(safe-area-inset-bottom))}.deep .cue span{padding:0;background:none;box-shadow:none;color:#fff;text-shadow:0 0 .6rem #2b2110,0 .1rem 1.4rem #2b2110}.deep .cue i{display:none}
+.deep .cue{bottom:calc(var(--vh)*1.4 + env(safe-area-inset-bottom));font-size:3.4rem;transition-delay:.6s}.deep.demo .cue{bottom:calc(70px + env(safe-area-inset-bottom))}.deep .cue span{padding:.7rem 2.8rem .8rem;background:#17241db3;box-shadow:none;color:#fff}.deep .cue i{display:none}
 .calm #film-play,.calm #film-again{display:none}
 
 /* Письмо */

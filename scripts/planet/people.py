@@ -70,7 +70,9 @@ def head(m, girl=False):
         cheek = 0.006 * np.exp(-((np.abs(dx) - 0.55) ** 2 + (dz + 0.22) ** 2 + (dy - 0.75) ** 2) / 0.05)
         return 0.112 * dx * (wide + cheek * 8), (0.118 * dy + chin) * (1 - 0.06 * jaw), 0.132 * dz - 0.004
     A(sheet(face, 40, 28, wrap=True), skin, "skin")
-    A(tube([(0, -0.012, -0.21), (0, -0.004, -0.09)], [0.052 if girl else 0.06, 0.046 if girl else 0.054], 16), skin, "skin")
+    # Шея с кольцами по высоте: тень под подбородком мягкая, а не сплошная чернота.
+    k = np.linspace(0, 1, 9)
+    A(tube(np.stack([k * 0, -0.012 + 0.008 * k, -0.21 + 0.12 * k], 1), (0.052 if girl else 0.06) - 0.006 * k, 16), skin, "skin")
     on = lambda x, z: 0.118 * math.sqrt(max(0.0, 1 - (x / 0.112) ** 2 - ((z + 0.004) / 0.132) ** 2))
     for s in (-1, 1):
         # Закрытые от счастья глаза с ресницами.

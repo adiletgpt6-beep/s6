@@ -87,3 +87,12 @@ export function start() {
   });
 }
 export const refresh = () => { dirty = true; };
+/** Длинное слово не рвётся посередине: буквы уменьшаются, пока самое длинное не поместится в строку. */
+export function fitWords(selector: string) {
+  const unit = parseFloat(getComputedStyle(root).fontSize) || 16;
+  for (const e of $$(selector)) {
+    e.style.fontSize = ""; const wide = e.clientWidth; if (!wide) continue;
+    Object.assign(e.style, { overflowWrap: "normal", width: "min-content" }); const own = e.offsetWidth; Object.assign(e.style, { overflowWrap: "", width: "" });
+    if (own > wide) e.style.fontSize = `${((parseFloat(getComputedStyle(e).fontSize) / unit) * (wide / own) * 0.985).toFixed(3)}rem`;
+  }
+}
