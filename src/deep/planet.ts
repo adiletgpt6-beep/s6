@@ -3,7 +3,7 @@ import * as T from "three";
 import { basis, R } from "./globe";
 import { glass } from "./car";
 import { pixels, picture } from "./image";
-import { fog, live } from "./live";
+import { fog, live, spring } from "./live";
 import { GLSL, light, MOODS } from "./mood";
 import { unpack, type Pack, type Plane } from "./pack";
 import way from "./way.json";
@@ -53,7 +53,7 @@ export async function planet(o: { base: string; half: boolean; plenty: number; s
   const models = new Map<string, T.BufferGeometry>();
   const model = (kind: string) => { let g = models.get(kind); if (!g) models.set(kind, (g = flora.mesh(kind, { n: "n", c: "c", m: "m" }))); return g; };
   // Ветер: лист дрожит, крона качается; сила лежит в четвёртом байте цвета.
-  const leaf = live({ copies: true, both: true, keep: true, sway: "float k_=c.a;vec3 o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;float t=time*1.5+dot(o,vec3(.7,.3,.9));p.x+=k_*(.045*sin(t+p.y*1.4)+.018*sin(t*3.7+p.z*9.+p.y*5.));p.z+=k_*(.04*cos(t*.83+p.y*1.2)+.018*sin(t*4.3+p.x*9.));" });
+  const leaf = live({ copies: true, both: true, keep: true, uniforms: spring, extra: "uniform float wave;uniform vec3 heart;", sway: "float k_=c.a;vec3 o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;float g_=clamp((wave-distance(o,heart))*.17,0.,1.);if(g_<1.)p*=g_*g_*(3.-2.*g_)*(1.+1.1*g_*(1.-g_));float t=time*1.5+dot(o,vec3(.7,.3,.9));p.x+=k_*(.045*sin(t+p.y*1.4)+.018*sin(t*3.7+p.z*9.+p.y*5.));p.z+=k_*(.04*cos(t*.83+p.y*1.2)+.018*sin(t*4.3+p.x*9.));" });
   const group = new T.Group(), sectors: Sector[] = [], palette = { value: ["#d99aa0", "#a9b98f", "#3f5f8f", "#17573f", "#e8cfa6"].map(hue) }, pane = glass();
 
   // Общие сетки растений: каждый кадр в них попадает только то, что видно, — вблизи подробное, вдали простое.

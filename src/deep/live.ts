@@ -3,6 +3,8 @@ import * as T from "three";
 import { GLSL, light } from "./mood";
 
 export const fog = { value: 1 };
+/** Волна цветения: всё, что ближе wave метров к heart, уже выросло. После вступления волна далеко впереди. */
+export const spring = { wave: { value: 1e5 }, heart: { value: new T.Vector3() } };
 export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string; gold?: boolean; /** Золото без бегущего блика: на большом кольце он виден тонкой чертой. */ still?: boolean };
 /**
  * n — нормаль и мягкость, c — цвет, m — металл, гладкость, свечение, затенение.

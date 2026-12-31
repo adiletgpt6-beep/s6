@@ -61,13 +61,22 @@ export function props(pack: Pack, o: { half: boolean }) {
   const names = new T.Group(), date = new T.Group(); group.add(names, date); let words: Word[] = [];
   const clear = (g: T.Group) => { for (const m of g.children as T.Mesh[]) m.geometry.dispose(); g.clear(); };
   const look = { face: GOLD, edge: GOLD, faceMetal: 1, edgeMetal: 1, gloss: 0.9 };
+  // Имена пишет искра: золото появляется вслед за косым пером, у самого пера оно раскалено.
+  const LEAN = 0.24, inks = [0, 1, 2, 3, 4].map(() => { const pen = { value: 1e3 }; return { pen, mat: live({ both: true, gold: true, uniforms: { pen }, extra: "varying vec2 I;uniform float pen;", sway: "I=p.xy;", end: `float ink=pen-(I.x+I.y*${LEAN});if(ink<0.)discard;c+=vec3(5.2,2.7,.85)*exp(-ink*13.)+vec3(1.1,.62,.2)*exp(-ink*3.2);` }) }; });
+  /** Первые три слова — имена, четвёртое и пятое — день и год над дорогой. */
+  /** Точки контура слева направо: по ним бежит перо. */
+  type Trail = { key: Float32Array; at: Float32Array; lo: number; hi: number }; let trails: Trail[] = [];
+  function trail(w: Word): Trail {
+    const p = w.geometry.attributes.position, n: number[] = []; for (let i = 0; i < p.count; i += 2) if (p.getZ(i) > 0) n.push(i); const k = (i: number) => p.getX(i) + p.getY(i) * LEAN; n.sort((a, b) => k(a) - k(b));
+    const key = new Float32Array(n.length), at = new Float32Array(n.length * 3); n.forEach((i, j) => { key[j] = k(i); at.set([p.getX(i), p.getY(i), p.getZ(i)], j * 3); }); return { key, at, lo: key[0] - 0.02, hi: key[key.length - 1] + 0.02 };
+  }
   function write(t: Texts) {
     clear(names); clear(date); const fine = o.half ? 0.75 : 1;
     // Имена: два слова и знак между ними; ширина держится в кадре даже у длинных имён.
     const pair = [word(t.names[0], t.font, 1.25, 0.15, 0.019, look, fine), word("&", "400 % 'Great Vibes'", 0.72, 0.12, 0.014, look, fine), word(t.names[1], t.font, 1.25, 0.15, 0.019, look, fine)], W = 3.05, k = Math.min(1.12, W / Math.max(pair[0].width, pair[2].width));
-    [[0, 1.14, k], [1, 0.36, Math.min(0.95, k)], [2, -0.56, k]].forEach(([i, y, q]) => { const m = new T.Mesh(pair[i].geometry, gold); m.scale.setScalar(q); m.position.y = y * (0.55 + 0.45 * k); names.add(m); });
+    [[0, 1.14, k], [1, 0.36, Math.min(0.95, k)], [2, -0.56, k]].forEach(([i, y, q]) => { const m = new T.Mesh(pair[i].geometry, inks[i].mat); m.scale.setScalar(q); m.position.y = y * (0.55 + 0.45 * k); names.add(m); });
     const d = [word(t.date[0], "400 % Forum", 2.35, 0.34, 0.034, look, fine), word(t.date[1], "400 % Forum", 2.35, 0.34, 0.034, look, fine)];
-    d.forEach((w, i) => { const m = new T.Mesh(w.geometry, gold); m.scale.setScalar(7 / w.width * (i ? 0.92 : 1)); m.position.y = i ? 0 : 2.74; date.add(m); }); words = [...pair, ...d];
+    d.forEach((w, i) => { const m = new T.Mesh(w.geometry, inks[3 + i].mat); m.scale.setScalar(7 / w.width * (i ? 0.92 : 1)); m.position.y = i ? 0 : 2.74; date.add(m); }); words = [...pair, ...d]; trails = words.map(trail);
     t.places.forEach(([hello, where], i) => {
       const { c, map } = signs[i], g = c.getContext("2d")!; g.fillStyle = "#fff8e6"; g.fillRect(0, 0, 512, 240); g.strokeStyle = "#c79a45"; g.lineWidth = 4; g.strokeRect(12, 12, 488, 216); g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#17573f"; const f = (px: number) => `400 ${px}px Forum, Georgia, serif`;
       g.font = f(92); g.fillText(where, 256, 92, 452); g.fillStyle = "#b5566a"; g.font = f(62); g.fillText(hello, 256, 176, 440); map.needsUpdate = true;
@@ -100,5 +109,5 @@ export function props(pack: Pack, o: { half: boolean }) {
     for (const b of signs) b.g.visible = show && by(b.s, 30);
     names.visible = show && by(17, 26); date.visible = show && by(88, 40); water.visible = show && by(388, 40);
   }
-  return { group, write, count, update, names, date, boats, air, doves, gold, body, water, words: () => words, scale(px: number) { (water.material as T.ShaderMaterial).uniforms.scale.value = px; } };
+  return { group, write, count, update, inks, trails: () => trails, names, date, boats, air, doves, gold, body, water, words: () => words, scale(px: number) { (water.material as T.ShaderMaterial).uniforms.scale.value = px; } };
 }

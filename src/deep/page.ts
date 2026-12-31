@@ -15,7 +15,8 @@ export type Deep = Awaited<ReturnType<typeof raise>>;
 export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
   const canvas = $<HTMLCanvasElement>("#deep"), live = await stage({ canvas, high: o.high, signal: o.signal, base: "/deep/" });
   let raf = 0, last = performance.now(), open = false, t = 0;
-  const idle = (now: number) => { raf = requestAnimationFrame(idle); const dt = Math.min(50, now - last) / 16.67; last = now; live.frame(now, dt, 0); };
+  // Открытка висит ближе стекла: она плывёт вслед за взглядом чуть сильнее лепестков.
+  const card = $("#cover .card"), idle = (now: number) => { raf = requestAnimationFrame(idle); const dt = Math.min(50, now - last) / 16.67; last = now; live.frame(now, dt, 0); const q = live.look; if (q) card.style.transform = `translate(calc(var(--px)*${(-q.x * 0.26).toFixed(3)}),calc(var(--px)*${(q.y * 0.26).toFixed(3)}))`; };
   raf = requestAnimationFrame(idle);
   const fit = () => live.resize(); addEventListener("resize", fit);
   // Первый живой кадр сменяет снимок обложки.
@@ -90,9 +91,11 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
     live, load: live.load, words, assemble, where, spot,
     count: (v: string[], u: string[]) => live.count(v, u),
     colours: () => void live.load.then(() => live.colours(wedding.palette)).catch(() => {}),
-    /** Мотор завёлся: дальше кадры ведёт общий такт страницы. */
+    /** Ключ повёрнут: обложка замирает на первом кадре фильма. */
     turn(sound: Steps["sound"]) { steps = { sound }; live.play({ fly: (f) => steps.fly?.(f), land: (f) => steps.land?.(f), sound }); },
-    follow(s: Omit<Steps, "sound">) { steps = { ...steps, ...s }; if (!open) { open = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); } },
+    roll: () => live.roll(),
+    /** Экран залит светом: дальше кадры ведёт общий такт страницы. */
+    arrive(s: Omit<Steps, "sound">, fast: boolean) { steps = { ...steps, ...s }; if (!open) { open = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); } live.arrive(fast); },
     skip: () => live.skip(),
     film: () => film({ spot, where, now: () => t }),
     stamp, dispose() { cancelAnimationFrame(raf); removeEventListener("resize", fit); live.dispose(); },

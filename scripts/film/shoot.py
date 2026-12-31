@@ -1,5 +1,6 @@
 """Съёмка вступления. python shoot.py ПАПКА КАДРЫ [ширина] [проб] — кадры в линейном свете: 000.exr…
-КАДРЫ: 0-104, 0-104/8 или 12,40. Свечение, лучи и вспышку добавляет grade.py. Готовые кадры пропускаются."""
+КАДРЫ: 0-104, 0-104/8 или 12,40. Свечение, лучи и вспышку добавляет grade.py. Готовые кадры пропускаются.
+LAYER=depth|charm|behind — слои для живой обложки, CROP=x0,x1,y0,y1 — часть кадра."""
 from world import *
 from scipy.interpolate import PchipInterpolator
 import json, time
@@ -116,11 +117,29 @@ def book(path):
     json.dump({"fps": FPS, "sun": SUN, "k": K, "low": LOW, "wide": FRAME[0], "tall": FRAME[1], "cam": out}, open(path, "w"))
 
 
+def layer(kind):
+    """Слои живой обложки: depth — близость каждой точки (1 / метры), charm — подвеска без фона, behind — кадр без подвески."""
+    hang = set(rigs["charm"])
+    if kind == "behind":
+        for o in hang:
+            o.hide_render = True
+    if kind == "charm":
+        s.render.film_transparent = True; s.render.image_settings.color_mode = "RGBA"
+        for o in s.objects:
+            if o.type == "MESH" and o not in hang:
+                o.visible_camera = False
+    if kind == "depth":
+        m = bpy.data.materials.new("depth"); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear(); e, c, d, out = n.new("ShaderNodeEmission"), n.new("ShaderNodeCameraData"), n.new("ShaderNodeMath"), n.new("ShaderNodeOutputMaterial"); d.operation = "DIVIDE"; d.inputs[0].default_value = 1.0
+        l.new(c.outputs["View Z Depth"], d.inputs[1]); l.new(d.outputs[0], e.inputs["Strength"]); l.new(e.outputs[0], out.inputs[0]); s.view_layers[0].material_override = m; s.cycles.use_denoising = False; cam.data.dof.use_dof = False; s.render.use_motion_blur = False; s.cycles.max_bounces = 0
+
+
 def main():
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = W, 2 * round(W * FRAME[1] / FRAME[0] / 2), 100; s.render.film_transparent = False
     im = s.render.image_settings; im.file_format, im.color_depth, im.color_mode, im.exr_codec = "OPEN_EXR", "16", "RGB", "DWAA"
     if os.environ.get("CROP"):                                              # проба: только часть кадра, доли x0,x1,y0,y1
         s.render.use_border = s.render.use_crop_to_border = True; s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = map(float, os.environ["CROP"].split(","))
+    if os.environ.get("LAYER"):
+        layer(os.environ["LAYER"])
     book(f"{OUT}/camera.json")
     for f in frames(WHICH):
         path = f"{OUT}/{f:03d}.exr"

@@ -14,6 +14,7 @@ import * as air from "./air";
 import * as journey from "./journey";
 import * as music from "./music";
 import * as opening from "./opening";
+import { reel, type Reel } from "./reel";
 import * as rsvp from "./rsvp";
 import * as shop from "./order";
 import type { Deep } from "./deep/page";
@@ -23,7 +24,8 @@ const store = (k: string, v?: string) => { try { if (v === undefined) return loc
 let lang: Lang = "ky", chosen = false, custom: Record<string, unknown> = {}, order: Lang[] = [...LANGS], level: Level = "medium", forced: Level | null = null, stage: "cover" | "opening" | "open" = "cover";
 /** Объёмная версия (deep) или рисованная (flat): выбирает строка в начале index.html, а при любом сбое остаётся рисованная. */
 const root = document.documentElement, flat = () => root.classList.contains("flat"), HAND = /[өүңқғұһәіӘІӨҮҢҚҒҰҺ]/, two = (n: number) => String(n).padStart(2, "0");
-let deep: Deep | null = null, coming: Promise<Deep> | null = null, halt: AbortController | null = null;
+let deep: Deep | null = null, coming: Promise<Deep> | null = null, halt: AbortController | null = null, intro: Reel | null = null;
+const pause = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
 {
   const q = params.get("lang"), saved = store("s6-lang");
@@ -95,11 +97,13 @@ function painted() { $$<HTMLImageElement>("img[data-now]").forEach((i) => { i.sr
 /** Объёмная сцена не загрузилась или не по силам телефону: остаётся рисованная версия с теми же данными. */
 function flatten(why: unknown) {
   if (flat()) return;
-  console.warn("рисованная версия:", why); halt?.abort(); deep?.dispose(); deep = null;
+  console.warn("рисованная версия:", why); halt?.abort(); intro?.dispose(); intro = null; deep?.dispose(); deep = null;
   root.classList.remove("deep", "live"); root.classList.add("flat"); measure(); painted(); paintQuality();
 }
 function raise() {
   halt = new AbortController(); const signal = halt.signal;
+  // Фильм вступления едет первым: пока он идёт, догружается дорога.
+  intro = reel({ url: () => `/deep/reel${(forced ?? pick(device())) === "high" ? "" : "-m"}.mp4`, signal }); $("#cover .card").before(intro.el);
   const scene = () => import("./deep/page");
   coming = scene().catch(() => new Promise((ok) => setTimeout(ok, 700)).then(scene)).then((m) => m.raise({ signal, high: () => (forced ?? pick(device())) === "high" }));
   coming.then((d) => {
@@ -108,22 +112,27 @@ function raise() {
     deep = d; speak(); d.colours(); d.load.catch((e) => { if (stage === "cover") flatten(e); });
   }, (e) => { if (stage === "cover") flatten(e); });
 }
-/** Ключ повёрнут: мотор, щётки и полёт сквозь стекло. Ложь — сцена не успела, открываемся рисованной. */
+/** Ключ повёрнут: фильм, золотая вспышка и посадка в живую сцену. Ложь — сцена не успела, открываемся рисованной. */
 async function fly() {
-  const box = $("#cover"), label = $("#seal span"), warm = setTimeout(() => { label.dataset.t = "warm"; label.textContent = t(lang, "warm"); box.classList.add("warm"); }, 900);
-  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("сцена не успела")), 16000)); late.catch(() => {}); box.classList.add("turned");
+  const box = $("#cover"), film = intro!, label = $("#seal span"), warm = setTimeout(() => { label.dataset.t = "warm"; label.textContent = t(lang, "warm"); box.classList.add("warm"); }, 900);
+  const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("сцена не успела")), 20000)); late.catch(() => {});
+  let fast = false; $("#skip").addEventListener("click", () => { fast = true; film.skip(); deep?.skip(); });
+  const cue = (name: string) => () => box.classList.add(name), hear = (kind: music.Sound) => () => music.sound(kind);
+  box.classList.add("turned"); film.bless(); if (!film.ready) await Promise.race([film.come.catch(() => {}), pause(3000)]);
+  if (film.ready && !fast) {
+    // Открытку снимает щётка; звуки идут по времени самого фильма.
+    clearTimeout(warm); box.classList.remove("warm"); box.classList.add("going"); deep?.turn(music.sound);
+    await film.play([[0.02, hear("motor")], [0.56, hear("wipe")], [0.80, cue("swept")], [1.55, hear("wind")], [1.62, hear("wipe")], [2.38, hear("wings")], [4.0, hear("dawn")]], () => { box.classList.add("rolling"); deep?.roll(); });
+  }
+  box.classList.add("going", "lit"); film.el.remove();
   try {
-    const d = deep ?? await Promise.race([coming!, late]); d.turn(music.sound); await Promise.race([d.load, late]); if (flat()) throw new Error("сбой сцены");
-    clearTimeout(warm); box.classList.remove("warm"); box.classList.add("going"); $("#skip").addEventListener("click", d.skip, { once: true });
-    level = forced ?? pick(device()); if (level === "light") level = "medium"; root.dataset.level = level; paintQuality();
-    d.assemble(); speak();
-    d.follow({
-      fly: (fast) => { box.classList.add("through"); box.classList.toggle("fast", fast); },
-      land: () => { reveal(); box.remove(); d.film(); air.mount(); air.setup(level); },
-    });
-    start(); return true;
+    const d = deep ?? await Promise.race([coming!, late]); await Promise.race([d.load, late]); if (flat()) throw new Error("сбой сцены");
+    clearTimeout(warm); box.classList.remove("warm"); level = forced ?? pick(device()); if (level === "light") level = "medium"; root.dataset.level = level; paintQuality();
+    d.turn(music.sound); d.assemble(); speak(); start();
+    d.arrive({ fly: () => { box.classList.add("through"); film.dispose(); }, land: () => { reveal(); box.remove(); d.film(); air.mount(); air.setup(level); } }, fast);
+    return true;
   } catch (e) {
-    clearTimeout(warm); label.dataset.t = "tap"; box.classList.remove("turned", "warm", "going"); flatten(e); speak(); return false;
+    clearTimeout(warm); label.dataset.t = "tap"; box.classList.remove("warm"); flatten(e); speak(); return false;
   }
 }
 
@@ -141,6 +150,8 @@ async function open() {
     setTimeout(() => box.remove(), view.still ? 0 : fast ? 700 : 1700);
   };
   if (view.still) { air.clear(); inside(true); return; }
+  // Фильм уже показан, а объёмная сцена не пришла: под золотым светом открываем рисованную, без второго вступления.
+  if (box.classList.contains("lit")) { air.clear(); await Promise.race([Promise.all($$<HTMLImageElement>("#hero img[src]").map((i) => i.decode().catch(() => {}))), pause(2500)]); inside(true); return; }
   opening.play(inside);
 }
 function reveal() {

@@ -15,6 +15,17 @@ export function halos(list: number[][], tone = [1, 0.62, 0.28]) {
   const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 8; return o;
 }
 
+/** Лепесток вишни: чашечка с загнутыми краями и выемкой на конце. */
+export function petal() {
+  const NU = 6, NV = 7, at: number[] = [], tex: number[] = [], id: number[] = [];
+  for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const v = j / NV, x = (i / NU) * 2 - 1, w = 0.47 * Math.sin(Math.PI * (0.05 + 0.88 * v ** 0.78)) ** 0.62; at.push(x * w, v - 0.5 - 0.10 * Math.exp(-9 * x * x) * v ** 8, 0.17 * x * x + 0.34 * (v - 0.42) ** 2); tex.push(i / NU, v);
+    if (i < NU && j < NV) { const k = j * (NU + 1) + i; id.push(k, k + 1, k + NU + 2, k, k + NU + 2, k + NU + 1); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(at, 3)); g.setIndex(id); g.computeVertexNormals(); const q = g.attributes.normal, n = new Uint8Array(q.count * 4); for (let i = 0; i < q.count; i++) n.set([q.getX(i) * 127 + 128, q.getY(i) * 127 + 128, q.getZ(i) * 127 + 128, 0], i * 4);
+  g.deleteAttribute("normal"); g.setAttribute("n", new T.BufferAttribute(n, 4, true)); g.setAttribute("t", new T.Float32BufferAttribute(tex, 2)); return g;
+}
+
 /** Лепестки, которые ветер носит вокруг камеры. Поле следует за зрителем и заворачивается само в себя. */
 export function drift(petal: T.BufferGeometry, n: number, box = 13) {
   const g = petal.clone(), a = new Float32Array(n * 4), c = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a.set([Math.random(), Math.random(), Math.random(), Math.random()], i * 4); c.set([Math.random(), Math.random(), rnd(0.045, 0.085), Math.random()], i * 4); }

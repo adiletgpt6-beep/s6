@@ -54,7 +54,7 @@ function hum(at: number, length: number, from: number, to: number, loud: number,
   o.connect(g).connect(out); o.start(at); o.stop(at + length + 0.02);
 }
 const bells = (at: number, notes: number[], step: number, loud: number, out: AudioNode) => notes.forEach((f, i) => { hum(at + i * step, 1.7, f, f * 0.999, loud, out); hum(at + i * step, 0.6, f * 2.76, f * 2.75, loud * 0.2, out); });
-export type Sound = "motor" | "wipe" | "wind" | "gold" | "stamp" | "ring";
+export type Sound = "motor" | "wipe" | "wind" | "wings" | "dawn" | "gold" | "stamp" | "ring";
 /** Звуки объёмной сцены собираются на месте, без файлов: мотор, щётки, ветер, звон золота, удар печати. Молчат вместе с музыкой. */
 export function sound(kind: Sound) {
   if (!ctx || !on || document.hidden) return;
@@ -67,7 +67,9 @@ export function sound(kind: Sound) {
     o.type = "sawtooth"; o.frequency.setValueAtTime(74, at); o.frequency.exponentialRampToValueAtTime(43, at + 0.7); beat.frequency.value = 21; depth.gain.value = 0.1;
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.24, at + 0.08); g.gain.linearRampToValueAtTime(0.13, at + 0.8); g.gain.linearRampToValueAtTime(0, at + 3.4);
     beat.connect(depth).connect(g.gain); o.connect(g).connect(low); o.start(at); beat.start(at); beat.stop(at + 2.8); o.stop(at + 3.5);
-  } else if (kind === "wipe") noise(t, 0.56, [700, 1700, 900], 0.9, 0.055, out);
+  } else if (kind === "wipe") { noise(t, 1.05, [520, 1500, 800], 0.9, 0.06, out); noise(t + 0.15, 0.95, [3200, 6400, 3800], 0.6, 0.022, out); }
+  else if (kind === "wings") for (let i = 0; i < 11; i++) noise(t + i * 0.078 + Math.random() * 0.02, 0.07, [900, 1700, 700], 0.8, 0.05 * (1 - i / 14), out);
+  else if (kind === "dawn") { noise(t, 1.15, [300, 1400, 5200], 0.5, 0.05, out); bells(t, [392, 523.3, 659.3, 784, 987.8, 1174.7, 1318.5, 1568, 1975.5, 2349.3], 0.075, 0.034, out); hum(t + 0.62, 2.6, 98, 49, 0.26, out); }
   else if (kind === "wind") { noise(t, 2.9, [260, 1300, 420], 0.6, 0.13, out); noise(t + 0.2, 1.4, [2400, 5200, 2600], 0.5, 0.025, out); }
   else if (kind === "gold") bells(t, [784, 987.8, 1174.7, 1568, 1975.5], 0.055, 0.045, out);
   else if (kind === "stamp") { hum(t, 0.16, 170, 58, 0.34, out); noise(t, 0.05, [1500, 900, 500], 0.6, 0.12, out, "lowpass"); }
