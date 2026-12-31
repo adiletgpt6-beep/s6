@@ -48,7 +48,7 @@ export function props(pack: Pack, o: { half: boolean }) {
   };
   const doves = flock("dove", 13, 0.42, [0, 1, 2, 3, 4, 5, 6].map((i) => ({ s: 12 + (i * 5) % 11, x: Math.sin(i * 2.4) * 3.2, h: 4.4 + (i % 3) * 1.1, r: 2.2 + (i % 4) * 0.8, k: 0.95, v: (i % 2 ? 1 : -1) * (0.42 + 0.06 * i) })),
     "c=mix(c,(vec3(dot(c,vec3(.3,.5,.2)))+.09*dot(beam*seen,vec3(.33)))*vec3(1.2,1.24,1.32),.85);");
-  const eagles = flock("eagle", 3.2, 0.16, [{ s: 146, x: -4, h: 8, r: 5.5, k: 2.6, v: 0.24 }, { s: 152, x: 6, h: 10, r: 7, k: 2.3, v: -0.2 }]);
+  const eagles = flock("eagle", 3.2, 0.16, [{ s: 157, x: -7, h: 11.5, r: 5, k: 2.3, v: 0.24 }, { s: 162, x: 7, h: 14, r: 6, k: 2.1, v: -0.2 }]);
 
   // ————— столбы с приветствием на языке страны —————
   const post = shape("sign"), face = pack.book.sign as unknown as { face: number[] }, signs = [[128.6, 3.75], [168.4, -3.7], [203.6, 3.75], [242.2, -3.75], [277.4, 3.8], [313.6, -3.75]].map(([s, x]) => {

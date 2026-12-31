@@ -8,3 +8,6 @@ export const INVITATION_ADMIN_ENDPOINT = "https://priglasitelnuiadmin.vercel.app
 
 /** Из какого шаблона сделан сайт. В копиях не менять: по этой строке видно, что копия сделана из S6. */
 export const TEMPLATE_SOURCE = { siteId: "s6", origin: "https://sakinah-s6.vercel.app" } as const;
+
+/** Адрес сайта. По нему мессенджеры берут картинку для ссылки. В копии впишите её домен. */
+export const SITE_URL = "https://sakinah-s6.vercel.app";

@@ -11,7 +11,7 @@ export const glass = () => new T.ShaderMaterial({
   vertexShader: `attribute vec4 n;varying vec3 N,V;void main(){vec4 w=modelMatrix*vec4(position,1.);N=mat3(modelMatrix)*((n.xyz*255.-128.)/127.);V=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader: `varying vec3 N,V;${GLSL}
 void main(){vec3 n=normalize(N),v=normalize(V);if(dot(n,v)<0.)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-dot(n,v),3.),h=dot(r,up);vec3 c=dome(h);float s=pow(max(0.,dot(r,sun)),260.)*(1.-night);
- float streak=smoothstep(.02,.0,abs(fract(h*2.3+r.x*.8)-.5)-.09)*.16;gl_FragColor=vec4(c+s,clamp(.05+.55*f+streak+s,0.,.9));}`,
+ float streak=smoothstep(.02,.0,abs(fract(h*2.3+r.x*.8)-.5)-.09)*.16;gl_FragColor=vec4(c+s,clamp(.03+.30*f*f+streak*.6+s,0.,.85));}`,
   });
 
 export type Car = ReturnType<typeof car>;

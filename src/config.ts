@@ -25,11 +25,11 @@ export const wedding = {
   /** Цвета дресс-кода. */
   palette: ["#d99aa0", "#a9b98f", "#3f5f8f", "#17573f", "#e8cfa6"],
 };
-/** Миры дороги: рисунок, приветствие и место на языке самой страны — как печать в паспорте. */
-export const worlds: { art: string; hello: string; place: string; ink: string }[] = [
+/** Миры дороги: рисунок, приветствие и место на языке самой страны — как печать в паспорте. deep — место в 3D-версии, если постройка там другая: на рисунке каньон Шарын, в 3D стоит Байтерек. */
+export const worlds: { art: string; hello: string; place: string; ink: string; deep?: string }[] = [
   { art: "kg", hello: "Салам!", place: "Ысык-Көл", ink: "#a2362c" },
   { art: "ru", hello: "Привет!", place: "Петербург", ink: "#5d4f8f" },
-  { art: "kz", hello: "Сәлем!", place: "Шарын", ink: "#b0632a" },
+  { art: "kz", hello: "Сәлем!", place: "Шарын", ink: "#b0632a", deep: "Астана" },
   { art: "uz", hello: "Salom!", place: "Samarqand", ink: "#1f7480" },
   { art: "tr", hello: "Merhaba!", place: "Kapadokya", ink: "#b2475a" },
   { art: "en", hello: "Hello!", place: "Cotswolds", ink: "#2f6b45" },

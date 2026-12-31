@@ -4,6 +4,7 @@ import * as T from "three";
 import { describe, expect, it } from "vitest";
 import { at, basis, heading, R, ROUND } from "../src/deep/globe";
 import { from, MOODS } from "../src/deep/mood";
+import { peaks } from "../src/deep/peaks";
 import { CUT, KEYS, leg, LEGS, line, ORDER, script } from "../src/deep/story";
 
 const file = (name: string) => new URL(`../public/deep/${name}`, import.meta.url), book = (name: string) => { const b = gunzipSync(readFileSync(file(name))); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()) as Record<string, Record<string, unknown>>; };
@@ -14,6 +15,10 @@ describe("планета", () => {
     const m = basis(90, 5, 0.4, new T.Matrix4()); expect(m.determinant()).toBeCloseTo(1, 6); expect(new T.Vector3().setFromMatrixColumn(m, 1).distanceTo(at(90, 5, 0).normalize())).toBeLessThan(1e-6);
   });
   it("солнце по азимуту 0 — впереди, по 90 — справа", () => { const m = basis(50, 0, 0, new T.Matrix4()).invert(); expect(heading(50, 0, 0).transformDirection(m).z).toBeCloseTo(-1, 6); expect(heading(50, 90, 0).transformDirection(m).x).toBeCloseTo(1, 6); });
+  it("горы стоят лицом к дороге и видны только в Кыргызстане", () => {
+    const p = peaks(false), n = p.mesh.geometry.attributes.normal, eye = new T.Vector3(0, R + 3, 0); let low = 1; for (let i = 0; i < n.count; i++) low = Math.min(low, n.getY(i)); expect(low).toBeGreaterThan(0);
+    for (const [s, seen] of [[90, false], [from("kg") + 15, true], [from("kz"), false]] as const) { p.update(s, eye, 0); expect(p.mesh.visible, String(s)).toBe(seen); }
+  });
   it("участки идут без пропусков вокруг всей планеты", () => { MOODS.forEach((m, i) => expect(m.from).toBeCloseTo(i ? MOODS[i - 1].to : 0, 3)); expect(MOODS[MOODS.length - 1].to).toBeCloseTo(ROUND, 2); expect(MOODS[MOODS.length - 1].night).toBe(1); });
 });
 

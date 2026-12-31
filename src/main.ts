@@ -57,7 +57,7 @@ function speak() {
   $("#lang-now").textContent = lang.toUpperCase();
   $$("#langs button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.lang === lang)));
   paintQuality(); rsvp.speak(lang); if (document.querySelector("#shop")) shop.speak(lang);
-  void deep?.words({ names, date: [`${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`, String(d.getUTCFullYear())], script: !HAND.test(names.join("")), places: worlds.map((w) => [w.hello, w.place]) }); tick(); fitWords("[data-greet]");
+  void deep?.words({ names, date: [`${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}`, String(d.getUTCFullYear())], script: !HAND.test(names.join("")), places: worlds.map((w) => [w.hello, w.deep ?? w.place]) }); tick(); fitWords("[data-greet]");
 }
 function tick() {
   const s = Math.max(0, Math.floor((+new Date(wedding.date) - Date.now()) / 1000)), v = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60];

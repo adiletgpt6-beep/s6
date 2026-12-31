@@ -37,15 +37,17 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   }, name);
 
   /** Ждёт, пока условие на странице станет верным: без видеокарты кадры идут медленно. */
+  const shown = (n) => { const e = document.querySelector(`[data-leg=${n}]`), s = e.querySelector(".panel"); return e.classList.contains("up") && +getComputedStyle(s).opacity > 0.98; };
   const until = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 12000, polling: 250 }).then(() => true, () => false);
   const jobs = [], long = encodeURIComponent("Семья Абдыкадыровых-Токтогуловых"), seen = [[320, 568, ["ky", "ru", "uz"]], [390, 844, ["ru", "kk", "tr"]], [430, 932, ["en", "ky"]]];
   for (const [w, h, langs] of seen) for (const l of langs) jobs.push(async () => {
     const p = await page(`lang=${l}&guest=${long}&quality=high`, { w, h }), tag = `${w}x${h} ${l}`; await live(p);
     ok(await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return r("#seal").bottom <= innerHeight && r("#seal span").right <= innerWidth && r(".card").left >= 0 && r(".card").right <= innerWidth && r(".card").bottom < r("#seal").top; }), `${tag}: обложка, открытка и ключ на экране`);
     if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-00.png` }); await enter(p); const found = []; let i = 1;
-    for (const [n, u] of LEGS) { await go(p, n, u, shots ? 5000 : 1300); found.push(...(await look(p, n)).map((x) => `${n}: ${x}`)); if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-${String(i++).padStart(2, "0")}.png` }); }
+    for (const [n, u] of LEGS) { await go(p, n, u, shots ? 5000 : 900); await until(p, shown, n); found.push(...(await look(p, n)).map((x) => `${n}: ${x}`)); if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-${String(i++).padStart(2, "0")}.png` }); }
     ok(!found.length, `${tag}: главы читаются ${found.slice(0, 6).join("; ")}`);
     ok(await p.evaluate(() => document.querySelectorAll("#passport .hit").length === 6 && document.querySelectorAll(".ticket .stamp.hit").length === 6), `${tag}: шесть печатей стоят`);
+    ok(await p.evaluate(() => { const names = (s) => [...document.querySelectorAll(s)].map((e) => e.textContent).join(); return /Астана/.test(names(".ticket textPath")) && /Астана/.test(names("#passport textPath")) && !/Шарын/.test(document.body.textContent); }), `${tag}: печать Казахстана — Астана, как в сцене`);
     await go(p, "rsvp", 0.4); const card = await p.evaluate(() => { const r = document.querySelector("#letter-card").getBoundingClientRect(); return document.documentElement.scrollWidth <= innerWidth && r.left >= 0 && r.right <= innerWidth; });
     await go(p, "finale", 0, 1800); const bye = await until(p, () => [...document.querySelectorAll("#finale .bye > *")].every((e) => { const r = e.getBoundingClientRect(); return +getComputedStyle(e).opacity > 0.9 && r.left >= 0 && r.right <= innerWidth && r.top > 40 && r.bottom <= innerHeight; }));
     if (shots) await p.screenshot({ path: `${shots}/${w}-${l}-20.png` }); ok(card && bye, `${tag}: анкета и финал помещаются`); ok(!p.errors.length, `${tag}: без ошибок ${p.errors[0] || ""}`); await p.context().close();
@@ -80,10 +82,10 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   // Сбои: всегда остаётся рисованная версия с теми же данными.
   const painted = async (p, name) => { await p.click("#seal"); await p.waitForSelector("html.opened", { timeout: 40000 }); await p.waitForTimeout(600); ok(await has(p, "flat") && !(await has(p, "deep")) && !!(await p.$("#map-link")) && !!(await p.$("#send")) && (await p.textContent("#place h3")).length > 3 && !p.errors.length, `${name}: рисованная версия, карта и анкета на месте ${p.errors[0] || ""}`); await p.context().close(); };
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { init: () => { delete window.WebGL2RenderingContext; } }); ok(await has(p, "flat"), "без WebGL сразу рисованная обложка"); await painted(p, "без WebGL"); });
-  jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/*.bin" }); await p.waitForSelector("html.flat", { timeout: 20000 }); await painted(p, "сцена не скачалась"); });
+  jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/*.bin*" }); await p.waitForSelector("html.flat", { timeout: 20000 }); await painted(p, "сцена не скачалась"); });
   jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/meadow*" }); await painted(p, "не скачался участок дороги"); });
-  jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/start.bin", hang: true }); await live(p); await painted(p, "сеть замерла"); });
-  jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/globe.bin" }); await enter(p); await go(p, "finale", 0, 3500); ok(await p.isVisible("#finale strong") && await has(p, "deep") && !p.errors.length, "без планеты финал остаётся над дворцом " + (p.errors[0] || "")); await p.context().close(); });
+  jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/start.bin*", hang: true }); await live(p); await painted(p, "сеть замерла"); });
+  jobs.push(async () => { const p = await page("lang=ru&quality=high", { block: "**/deep/globe.bin*" }); await enter(p); await go(p, "finale", 0, 3500); ok(await p.isVisible("#finale strong") && await has(p, "deep") && !p.errors.length, "без планеты финал остаётся над дворцом " + (p.errors[0] || "")); await p.context().close(); });
   jobs.push(async () => { const p = await page("lang=ru", { calm: true }); ok(await has(p, "flat"), "просьба о спокойной картинке: рисованная версия"); await painted(p, "меньше движения"); });
   jobs.push(async () => { const p = await page("lang=ru&quality=light"); await painted(p, "лёгкий режим"); });
   // Среднее качество и ручной выбор.

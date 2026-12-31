@@ -47,6 +47,8 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
       letter: [pick("#letter")], date: [pick("#date p")], count: [pick("#count")], plan: [pick("#plan-title")],
       dress: [head("dress"), pick("#dress .text")], place: [pick("#place .text")], space: [],
     };
+    // Печати называют то место, которое стоит в 3D.
+    for (const w of worlds) if (w.deep) for (const e of $$("textPath")) if (e.textContent === w.place) e.textContent = w.deep;
     ["kg", "ru", "kz", "uz", "tr", "en"].forEach((n, i) => { const card = document.createElement("article"); card.className = "ticket"; card.append(signs[i].p, signs[i].stamp); parts[n] = [card]; });
     const made = LEGS.map(([name, size]) => {
       const s = document.createElement("section"), panel = document.createElement("div"); s.className = "leg"; s.dataset.leg = name; s.style.setProperty("--n", String(size)); panel.className = "panel"; panel.append(...parts[name]);

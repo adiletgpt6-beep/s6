@@ -1,6 +1,7 @@
 /** Читает public/deep/*.bin, собранные scripts/planet/pack.py. */
 import * as T from "three";
 import { decode, type Data, type Plane } from "./decode";
+import { fresh } from "./fresh";
 export type { Plane } from "./decode";
 export type Shape = { lo: number[]; size: number[]; p: Plane; i: Plane; [plane: string]: Plane | number[] };
 export type Pack = { book: Record<string, unknown>; read(plane: Plane): Data; shape(name: string): Shape; mesh(name: string, planes?: Record<string, string>): T.BufferGeometry };
@@ -18,7 +19,7 @@ async function open(url: string, signal?: AbortSignal) {
   try { const id = next++, full = new URL(url, location.href).href, a = await new Promise<Answer>((ok, bad) => { waiting.set(id, { ok, bad }); w.postMessage({ id, url: full }); }); return { book: a.book!, planes: a.planes! }; } catch (e) { if (worker) throw e; return decode(url, signal); }
 }
 export async function unpack(url: string, signal?: AbortSignal): Promise<Pack> {
-  const { book, planes } = await open(url, signal); signal?.throwIfAborted();
+  const { book, planes } = await open(fresh(url), signal); signal?.throwIfAborted();
   const read: Pack["read"] = (p) => planes.get(p[1])!;
   const shape = (name: string) => { const s = book[name] as Shape | undefined; if (!s) throw new Error("нет части " + name); return s; };
   return {
