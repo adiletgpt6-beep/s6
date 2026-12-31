@@ -8,7 +8,7 @@ import { LEGS, leg } from "./story";
 
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
 /** Где в главе виден текст: доли её длины. */
-const SHOW: Record<string, [number, number]> = { hero: [-1, 0.2], letter: [0.14, 0.86], date: [0.2, 0.84], count: [0.14, 0.86], plan: [0.06, 0.92], dress: [0.2, 0.86], place: [0.2, 0.86] }, WORLD: [number, number] = [0.17, 0.85];
+const SHOW: Record<string, [number, number]> = { hero: [-1, 0.24], letter: [0.1, 0.88], date: [0.14, 0.86], count: [0.12, 0.88], plan: [0.04, 0.96], dress: [0.14, 0.88], place: [0.14, 0.9] }, WORLD: [number, number] = [0.13, 0.88];
 
 export type Words = { names: [string, string]; date: [string, string]; script: boolean; places: [string, string][] };
 export type Deep = Awaited<ReturnType<typeof raise>>;

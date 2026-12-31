@@ -5,6 +5,7 @@ import { cabin, type Cabin } from "./cabin";
 import { car, type Car } from "./car";
 import { clouds } from "./clouds";
 import { basis } from "./globe";
+import { fresh, stock } from "./fresh";
 import { picture } from "./image";
 import { mist } from "./mist";
 import { peaks } from "./peaks";
@@ -17,7 +18,7 @@ import { shadow } from "./shadow";
 import { sky } from "./sky";
 import { space, type Space } from "./space";
 import { burst, drift, halos, sparks } from "./sparks";
-import { leg, mixPose, ORDER, script, shoot, spot, type Pose } from "./story";
+import { leg, LEGS, mixPose, ORDER, script, shoot, spot, type Pose } from "./story";
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), span = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Свой салон стоит у крыльца, машина пары — впереди. */
@@ -63,12 +64,18 @@ export async function stage(o: Options) {
       await pause(); if (here()) s.group.visible = true;
     } finally { busy.delete(name); }
   }
+  /** Шейдеры и сетки финала готовятся по одной за кадр, пока гость ещё в дороге: у дворца прокрутка не вздрагивает. */
+  async function warm(group: T.Object3D) {
+    await r.compileAsync(group, cam, scene).catch(() => {}); const tiny = new T.WebGLRenderTarget(8, 8), parts: T.Mesh[] = []; group.traverse((o) => { if ((o as T.Mesh).geometry) parts.push(o as T.Mesh); });
+    for (const m of parts) { await pause(); if (lost || signal?.aborted) break; const { visible, frustumCulled } = m; m.visible = true; m.frustumCulled = false; r.setRenderTarget(tiny); r.render(m, cam); r.setRenderTarget(null); m.visible = visible; m.frustumCulled = frustumCulled; }
+    tiny.dispose();
+  }
   /** Планета целиком нужна только в финале и весит 2 МБ: едет следом, когда гость уже в пути. */
-  let retry = 0, bring: (() => void) | null = null; const FAR = 128;
+  let retry = 0, bring: (() => void) | null = null, haul: (() => void) | null = null; const FAR = 128;
   const index = (s: number) => { const i = MOODS.findIndex((m) => s < m.to); return i < 0 ? names.length - 1 : i; };
-  /** Держим участок под колёсами, два впереди и один позади. */
+  /** Держим участок под колёсами, два впереди и один позади; с середины участка готовим и третий, чтобы быстрый взмах пальца не упёрся в пустоту. */
   function feed(s: number, now: number, keep = false) {
-    if (!world) return; if (s > FAR) bring?.(); const at = index(s), want = [at, ...(at > 0 && (s - MOODS[at].from < 20 || speed < -1) ? [at - 1] : []), at + 1, at + 2].filter((k) => k < names.length);
+    if (!world) return; if (s > FAR) bring?.(); const at = index(s), want = [at, ...(at > 0 && (s - MOODS[at].from < 20 || speed < -1) ? [at - 1] : []), at + 1, at + 2, ...(s > (MOODS[at].from + MOODS[at].to) / 2 - 6 ? [at + 3] : [])].filter((k) => k < names.length);
     if (now > retry) for (const k of want) if (!busy.has(names[k]) && !world.sectors.some((q) => q.name === names[k])) { if (busy.size < 2) add(names[k]).catch(() => { retry = now + 3000; }); break; }
     if (keep) return;
     for (const q of [...world.sectors]) { const k = names.indexOf(q.name); if (k < at - 1 || k > at + 3) { lamps.get(q.name)?.geometry.dispose(); lamps.delete(q.name); world.drop(q); } }
@@ -90,7 +97,9 @@ export async function stage(o: Options) {
     // Первый кадр мира рисуем заранее в крошечную картинку: всё уходит в видеопамять ещё до взмаха щёток.
     const t = new T.WebGLRenderTarget(16, 32); place(pose(0), 17); world.sow(cam, 1, 27); r.setRenderTarget(t); r.clear(); r.render(scene, cam); r.setRenderTarget(null); t.dispose();
     void add("sea").catch(() => {});
-    const { model, leaf } = world, whole = () => { bring = null; space({ base, signal, props: pp, model, leaf }).then((s) => { cosmos = s; s.group.visible = false; scene.add(s.group); }).catch((e) => { console.warn("планета целиком", e); setTimeout(() => { bring = whole; }, 5000); }); }; bring = whole;
+    // Остальная дорога тихо скачивается по порядку: дальше машина нигде не ждёт сеть.
+    haul = () => { haul = null; const tail = high ? ".webp" : "-m.webp"; void stock([...names.slice(3).flatMap((n) => [n + ".bin", n + "-g" + tail, n + "-s" + tail]), "globe.bin"].map((f) => fresh(base + f)), signal); };
+    const { model, leaf } = world, whole = () => { bring = null; space({ base, signal, props: pp, model, leaf }).then(async (s) => { s.group.visible = false; await warm(s.group); cosmos = s; scene.add(s.group); }).catch((e) => { console.warn("планета целиком", e); setTimeout(() => { bring = whole; }, 5000); }); }; bring = whole;
   })();
   load.catch(() => {});
 
@@ -153,10 +162,12 @@ export async function stage(o: Options) {
       else {
         const top = reach(sNow), low = rear(sNow), out = (m: number) => { const q = pose(m).s; return m > told ? top > 0 && q > top : q < low; }; let to = want;
         if (out(to)) { let a = told, b = to; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (out(m)) b = m; else a = m; } to = a; }
-        told += clamp(to - told, -0.06 * dt, 0.06 * dt);
+        // Догоняем палец не быстрее семи экранов в секунду: короткая глава не задерживает.
+        const most = (0.115 * dt) / (LEGS[Math.floor(told)]?.[1] ?? 1.3); told += clamp(to - told, -most, most);
       }
       p = pose(told);
     }
+    haul?.();
     const s = p.s; if (Number.isNaN(was)) was = s; speed += ((s - was) / Math.max(sec, 0.004) - speed) * 0.12; was = s; sNow = s; if (Number.isNaN(ahead)) feed(s, now); else feed(ahead, now, true);
     // Камера дышит, как в руках оператора.
     const calm = 1 - p.space, by = [0.05 * Math.sin(time * 0.7) + 0.02 * Math.sin(time * 1.9), 0.035 * Math.sin(time * 0.9 + 1) + 0.012 * Math.sin(time * 2.3), 0] as const; if (phase === "tale") p = { ...p, eye: [p.eye[0] + by[0] * calm, p.eye[1] + by[1] * calm, p.eye[2]] };
@@ -179,7 +190,7 @@ export async function stage(o: Options) {
     fog.set(span(p.space, 0.2, 0.44) * (1 - span(p.space, 0.6, 0.8)), clamp((p.space - 0.2) / 0.6), size.w / size.h);
     const whole = p.space > SWAP && !!cosmos; world.group.visible = !whole; haze.value = whole ? 0 : 1; if (!whole) world.sow(cam, high ? 1 : 0.7, p.eye[1] > 12 ? 60 : 27);
     if (cosmos) {
-      cosmos.show(whole ? p.space : 0, key); const worn = span(told, leg("space") + 0.5, leg("space") + 0.95); v.copy(cam.position).normalize(); cosmos.wear(worn, v, new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), now);
+      cosmos.show(whole ? p.space : 0, key); const worn = span(told, leg("space") + 0.44, leg("space") + 0.88); v.copy(cam.position).normalize(); cosmos.wear(worn, v, new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), now);
       if (worn > 0.96 && !rung) { rung = true; flash = 1.2; celebrate(); on.sound?.("ring"); } if (worn < 0.7) rung = false; if (worn > 0.98 && Math.random() < 0.012 * dt) celebrate(0.5);
     }
     // Салют над дворцом.

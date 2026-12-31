@@ -24,7 +24,7 @@ describe("планета", () => {
 
 describe("рассказ", () => {
   const x = KEYS.map((k) => k.t), pose = script(), end = leg("finale") + 1;
-  it("точки стоят по порядку, главы длиннее экрана", () => { for (let i = 1; i < x.length; i++) expect(x[i], `точка ${i}`).toBeGreaterThan(x[i - 1]); for (const [name, n] of LEGS) if (name !== "plan") expect(n, name).toBeGreaterThan(1.3); expect(ORDER.slice(-2)).toEqual(["rsvp", "finale"]); });
+  it("точки стоят по порядку, главы длиннее экрана", () => { for (let i = 1; i < x.length; i++) expect(x[i], `точка ${i}`).toBeGreaterThan(x[i - 1]); for (const [name, n] of LEGS) if (name !== "plan") expect(n, name).toBeGreaterThan(1); expect(LEGS.reduce((a, l) => a + l[1], 0), "весь путь").toBeLessThan(16); expect(ORDER.slice(-2)).toEqual(["rsvp", "finale"]); });
   it("машина не катится назад, камера не скачет", () => {
     let was = pose(0); const step = 0.01;
     for (let t = step; t <= end; t += step) { const p = pose(t); expect(p.s, `место ${t.toFixed(2)}`).toBeGreaterThanOrEqual(was.s - 1e-9); if (p.space < 0.05) { expect(Math.hypot(...p.eye.map((v, i) => v - was.eye[i])), `камера ${t.toFixed(2)}`).toBeLessThan(0.9); expect(p.eye[1], `высота ${t.toFixed(2)}`).toBeGreaterThan(1.2); } was = p; }

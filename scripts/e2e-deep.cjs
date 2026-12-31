@@ -67,7 +67,7 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   });
   // Фильм: сам едет, останавливается от касания, продолжает с того же места.
   jobs.push(async () => {
-    const p = await page("lang=ru&quality=high"); await enter(p); await p.click("#film-play"); await p.waitForTimeout(6000); const y1 = await p.evaluate(() => scrollY); await p.touchscreen.tap(195, 300); const state = await until(p, () => document.documentElement.dataset.film === "pause"); await p.waitForTimeout(300); const y2 = await p.evaluate(() => scrollY); await p.waitForTimeout(1500); const y3 = await p.evaluate(() => scrollY);
+    const p = await page("lang=ru&quality=high"); await enter(p); await p.click("#film-play"); await until(p, () => scrollY > 60); const y1 = await p.evaluate(() => scrollY); await p.touchscreen.tap(195, 300); const state = await until(p, () => document.documentElement.dataset.film === "pause"); await p.waitForTimeout(300); const y2 = await p.evaluate(() => scrollY); await p.waitForTimeout(1500); const y3 = await p.evaluate(() => scrollY);
     ok(y1 > 60 && state && Math.abs(y3 - y2) < 3, `фильм едет сам (${Math.round(y1)}) и встаёт от касания (${Math.round(y2)} → ${Math.round(y3)})`); await p.click("#film"); const on = await until(p, (y) => document.documentElement.dataset.film === "play" && scrollY > y + 10 && scrollY < y + 900, y3); ok(on, "фильм продолжается с того же места"); ok(!p.errors.length, "фильм без ошибок " + (p.errors[0] || "")); await p.context().close();
   });
   // Анкета над планетой.

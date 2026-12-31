@@ -4,8 +4,8 @@ export type Data = Uint8Array | Uint16Array | Uint32Array;
 const isPlane = (v: unknown): v is Plane => Array.isArray(v) && v.length === 4 && (v[0] === "u8" || v[0] === "u16" || v[0] === "index");
 
 /** Скачивает файл и раскладывает по массивам. Числа лежат разностями по байтам: так они сжимаются гораздо лучше. */
-export async function decode(url: string, signal?: AbortSignal): Promise<{ book: Record<string, unknown>; planes: Map<number, Data> }> {
-  let data = await get(url, (a) => a.arrayBuffer(), signal); const start = new Uint8Array(data, 0, 2);
+export async function decode(url: string, signal?: AbortSignal, file?: Blob): Promise<{ book: Record<string, unknown>; planes: Map<number, Data> }> {
+  let data = file ? await file.arrayBuffer() : await get(url, (a) => a.arrayBuffer(), signal); const start = new Uint8Array(data, 0, 2);
   if (start[0] === 0x1f && start[1] === 0x8b) data = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   const length = new DataView(data).getUint32(0, true), book = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length))) as Record<string, unknown>, bytes = new Uint8Array(data, 4 + length), planes = new Map<number, Data>();
   const read = ([kind, at, n, k]: Plane): Data => {
