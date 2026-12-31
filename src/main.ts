@@ -106,7 +106,7 @@ function raise() {
   const shot = new Image(); shot.src = "/deep/cover.webp";
   intro = reel({ url: () => shot.decode().catch(() => {}).then(() => `/deep/reel${(forced ?? pick(device())) === "high" ? "" : "-m"}.mp4`), signal }); $("#cover .card").before(intro.el);
   const scene = () => import("./deep/page");
-  coming = scene().catch(() => new Promise((ok) => setTimeout(ok, 700)).then(scene)).then((m) => m.raise({ signal, high: () => (forced ?? pick(device())) === "high" }));
+  coming = scene().catch(() => new Promise((ok) => setTimeout(ok, 700)).then(scene)).then((m) => m.raise({ signal, high: () => (forced ?? pick(device())) === "high", sure: () => forced === "high" }));
   coming.then((d) => {
     // Скорость сети теперь измерена: по медленной лучше сразу показать лёгкую версию.
     if (stage === "cover" && !forced && pick(device()) === "light") return flatten("медленная сеть");

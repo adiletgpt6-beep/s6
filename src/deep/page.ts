@@ -12,8 +12,8 @@ const SHOW: Record<string, [number, number]> = { hero: [-1, 0.24], letter: [0.1,
 
 export type Words = { names: [string, string]; date: [string, string]; script: boolean; places: [string, string][] };
 export type Deep = Awaited<ReturnType<typeof raise>>;
-export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
-  const canvas = $<HTMLCanvasElement>("#deep"), live = await stage({ canvas, high: o.high, signal: o.signal, base: "/deep/" });
+export async function raise(o: { high: () => boolean; sure: () => boolean; signal: AbortSignal }) {
+  const canvas = $<HTMLCanvasElement>("#deep"), live = await stage({ canvas, high: o.high, sure: o.sure, signal: o.signal, base: "/deep/" });
   let raf = 0, last = performance.now(), open = false, t = 0;
   // Открытка висит ближе стекла: она плывёт вслед за взглядом чуть сильнее лепестков.
   const card = $("#cover .card"), idle = (now: number) => { raf = requestAnimationFrame(idle); const dt = Math.min(50, now - last) / 16.67; last = now; live.frame(now, dt, 0); const q = live.look; if (q) card.style.transform = `translate(calc(var(--px)*${(-q.x * 0.26).toFixed(3)}),calc(var(--px)*${(q.y * 0.26).toFixed(3)}))`; };

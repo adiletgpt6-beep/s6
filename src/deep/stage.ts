@@ -29,7 +29,7 @@ const SWAP = 0.56;
 /** Верхние кнопки страницы: имена начинаются под ними. */
 const ROOF = 74;
 
-export type Options = { canvas: HTMLCanvasElement; /** Полное качество: спрашиваем ещё раз, когда скорость сети уже измерена. */ high: () => boolean; base?: string; signal?: AbortSignal };
+export type Options = { canvas: HTMLCanvasElement; /** Полное качество: спрашиваем ещё раз, когда скорость сети уже измерена. */ high: () => boolean; /** Гость сам выбрал полное качество: мощность не меряем. */ sure?: () => boolean; base?: string; signal?: AbortSignal };
 export type Steps = { fly(fast: boolean): void; land(fast: boolean): void; sound(kind: Sound): void };
 export type Stage = Awaited<ReturnType<typeof stage>>;
 export async function stage(o: Options) {
@@ -98,12 +98,23 @@ export async function stage(o: Options) {
     light.up.value.set(0, 1, 0); setMood(17); resize(); await r.compileAsync(scene, cam).catch(() => {});
     // Первый кадр мира рисуем заранее в крошечную картинку: всё уходит в видеопамять ещё до взмаха щёток.
     const t = new T.WebGLRenderTarget(16, 32); place(pose(0), 17); world.sow(cam, 1, 27); r.setRenderTarget(t); r.clear(); r.render(scene, cam); cine?.render(r, scene, cam, 16, 32, { sun: where.set(0.5, 0.5), shine: 1, power: 1, night: 0 }, t); cine?.free(); r.setRenderTarget(null); t.dispose();
-    void add("sea").catch(() => {});
+    void add("sea").catch(() => {}); void probe();
     // Остальная дорога тихо скачивается по порядку: дальше машина нигде не ждёт сеть.
     haul = () => { haul = null; const tail = high ? ".webp" : "-m.webp"; void stock([...names.slice(3).flatMap((n) => [n + ".bin", n + "-g" + tail, n + "-s" + tail]), "globe.bin"].map((f) => fresh(base + f)), signal); };
     const { model, leaf } = world, whole = () => { bring = null; space({ base, signal, props: pp, model, leaf }).then(async (s) => { s.group.visible = false; await warm(s.group); cosmos = s; scene.add(s.group); }).catch((e) => { console.warn("планета целиком", e); setTimeout(() => { bring = whole; }, 5000); }); }; bring = whole;
   })();
   load.catch(() => {});
+  /** Пробные кадры в полный размер, пока гость читает открытку: телефон, который не успевает, сразу получает картину полегче, и посадка не дёргается. */
+  async function probe() {
+    if (rest || o.sure?.()) return; const dot = new Uint8Array(4), free = () => phase !== "cover" || lost || document.hidden;
+    const time = async () => {
+      const w = Math.round(size.w * size.dpr), h = Math.round(size.h * size.dpr), t = new T.WebGLRenderTarget(w, h, { generateMipmaps: false }); let best = 1e9;
+      for (let i = 0; i < 4; i++) { await pause(); if (free()) { best = 0; break; } place(pose(0), 17); world!.sow(cam, 1, 27); const a = performance.now(); if (cine && filmy) cine.render(r, scene, cam, w, h, { sun: where.set(0.5, 0.5), shine: 1, power: 1, night: 0 }, t); else { r.setRenderTarget(t); r.clear(); r.render(scene, cam); } r.readRenderTargetPixels(t, 0, 0, 1, 1, dot); if (i) best = Math.min(best, performance.now() - a); }
+      r.setRenderTarget(null); t.dispose(); return best;
+    };
+    if (cine && await time() > 15) { filmy = false; cine.free(); }
+    if (!filmy) for (let i = 0; i < 2 && await time() > 17; i++) { if (free()) return; size.max = Math.max(high ? 1.25 : 1, size.dpr * 0.8); resize(); }
+  }
 
   // ————— кадр —————
   const lens = { l: 0, r: 0, t: 0, b: 0 }, M = new T.Matrix4(), v = new T.Vector3(), key = new T.Vector3(0, 1, 0), heroUp = new T.Vector3(), heroFace = new T.Vector3();
@@ -126,7 +137,7 @@ export async function stage(o: Options) {
 
   type Phase = "cover" | "film" | "fly" | "tale"; let phase: Phase = "cover", clock = 0, pace = 1, since = 0, prev = 0, told = 0, was = NaN, sNow = 17, speed = 0, spin = 0, spinV = 0, rush = 0, bank = 0, shot = 0, flash = 0, rung = false, hold = false, on: Partial<Steps> = {}, skipped = false;
   /** Посадка после вспышки, миллисекунды; QUICK — если гость нажал «Пропустить». */
-  const LAND = 4700, QUICK = 1500, CUT_IN = 0.36;
+  const LAND = 5200, QUICK = 1500, CUT_IN = 0.36;
   /** Тот же ракурс, что в конце фильма: машина впереди, цветочные ворота за ней. Камера обгоняет её справа и оборачивается к паре. */
   const PATH: Key[] = [
     { t: 0, s: 13.2, eye: [0.42, 2.5, -6.2], aim: [0.42, 2.5, 24], fov: 58 }, { t: 0.18, s: 14.5, eye: [0.55, 2.62, -5.6], aim: [0.3, 2.2, 12], fov: 60 }, { t: 0.36, s: 15.6, eye: [1.15, 3.25, -3.7], aim: [0.15, 1.6, 4.4], fov: 63 },
@@ -201,7 +212,7 @@ export async function stage(o: Options) {
     guard(now);
   }
   /** Искра пишет имена золотом: начало и длительность каждого слова, миллисекунды от начала посадки. */
-  const WRITE = [[2100, 1100], [3080, 360], [3330, 1200]], WROTE = 4600, wrote = [0, 0, 0, 0, 0]; let first = false;
+  const WRITE = [[2350, 1100], [3330, 360], [3580, 1200]], WROTE = 4850, wrote = [0, 0, 0, 0, 0]; let first = false;
   /** Перо слова i стоит на доле k; искры летят, только когда оно идёт вперёд. size — рост букв, метры. */
   function ink(i: number, m: T.Object3D | undefined, k: number, size: number) {
     const w = things!.trails()[i], { pen } = things!.inks[i]; if (!w || !m || k >= 1) { pen.value = 1e3; if (w && k >= 1) wrote[i] = w.key.length; return; } if (k <= 0) { pen.value = -1e3; wrote[i] = 0; return; }

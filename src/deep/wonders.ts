@@ -94,7 +94,7 @@ void main(){
     group,
     /** Гость проехал черту — хлопушка сработала; назад и при далёком прыжке молчит. Правда — хлопнуло прямо сейчас. */
     pass(told: number, now: number) {
-      let bang = false; for (const h of shots) if (told >= h.at && was < h.at && told - was < 0.4) { start = now; bang = !h.rain; pu.rain.value = h.rain; h.tint.forEach((c, i) => { const q = pu.tint.value[i].set(c); q.setRGB(q.r, q.g, q.b); }); basis(h.s, road.x(h.s), road.turn(h.s), m4); m4.setPosition(spot(h.s, 0, 0, v)); pu.frame.value.copy(m4); }
+      let bang = false; for (const h of shots) if (told >= h.at && was < h.at && told - was < 0.4) { start = now; bang = !h.rain; pu.rain.value = h.rain; h.tint.forEach((c, i) => pu.tint.value[i].set(c)); basis(h.s, road.x(h.s), road.turn(h.s), m4); m4.setPosition(spot(h.s, 0, 0, v)); pu.frame.value.copy(m4); }
       was = told; pu.age.value = (now - start) / 1000; paperMesh.visible = pu.age.value < 7.5; return bang;
     },
     /** s — место машины; фонарики зажигаются один за другим, когда гость подъезжает к дворцу. */

@@ -6,7 +6,7 @@ import cv2, numpy as np, OpenEXR
 
 cv2.setNumThreads(1)
 WHITE = np.array([1.0, 0.958, 0.868], np.float32)            # цвет вспышки: тот же, что на странице
-FLASH = (127, 149)                                          # кадры, за которые свет заливает экран
+FLASH = (125, 147)                                          # кадры, за которые свет заливает экран: последний — чистый цвет вспышки
 f32 = np.float32
 
 
@@ -106,7 +106,7 @@ def main():
     with ProcessPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
         list(pool.map(job, [(src, n, book, f"{tmp}/{k:03d}.png") for k, n in enumerate(want)]))
     if out.endswith(".mp4"):
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(book["fps"]), "-i", f"{tmp}/%03d.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-profile:v", "high", "-crf", os.environ.get("CRF", "22"), "-g", "30", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart", "-an", out], check=True); print(out, os.path.getsize(out) // 1024, "КБ")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(book["fps"]), "-i", f"{tmp}/%03d.png", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-profile:v", "high", "-crf", os.environ.get("CRF", "22"), "-g", "30", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-color_range", "tv", "-movflags", "+faststart", "-an", out], check=True); print(out, os.path.getsize(out) // 1024, "КБ")
 
 
 if __name__ == "__main__":
