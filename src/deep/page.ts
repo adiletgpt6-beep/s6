@@ -63,7 +63,7 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
   function step(now: number, dt: number) {
     t = where(view.y);
     legs.forEach((l, i) => { const u = t - i, up = u >= l.show[0] && u <= l.show[1]; if (up !== l.up) { l.up = up; l.el.classList.toggle("up", up); } });
-    for (let i = 0; i < worlds.length; i++) { const hit = t > leg("kg") + i + 0.3; if (pass[i].classList.contains("hit") !== hit) { pass[i].classList.toggle("hit", hit); $$(".ticket .stamp")[i]?.classList.toggle("hit", hit); } }
+    for (let i = 0; i < worlds.length; i++) { const hit = t > leg("kg") + i + 0.3; if (pass[i].classList.contains("hit") !== hit) { pass[i].classList.toggle("hit", hit); $$(".ticket .stamp")[i]?.classList.toggle("hit", hit); if (hit) setTimeout(() => steps.sound?.("stamp"), 620); } }
     document.documentElement.classList.toggle("moved", view.y > 12); document.documentElement.classList.toggle("dusk", t > leg("uz") - 0.1);
     // За анкетой планета вращается сама: хватает половины кадров, телефон не греется.
     quiet = t > leg("rsvp") + 0.2 && t < leg("finale") - 0.2 && !view.speed ? quiet + 1 : 0; live.steady(quiet > 30); if (quiet > 30 && quiet % 2) return;
@@ -82,8 +82,8 @@ export async function raise(o: { high: () => boolean; signal: AbortSignal }) {
     count: (v: string[], u: string[]) => live.count(v, u),
     colours: () => void live.load.then(() => live.colours(wedding.palette)).catch(() => {}),
     /** Мотор завёлся: дальше кадры ведёт общий такт страницы. */
-    turn() { live.play({ fly: (f) => steps.fly?.(f), land: (f) => steps.land?.(f) }); },
-    follow(s: Steps) { steps = s; if (!open) { open = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); } },
+    turn(sound: Steps["sound"]) { steps = { sound }; live.play({ fly: (f) => steps.fly?.(f), land: (f) => steps.land?.(f), sound }); },
+    follow(s: Omit<Steps, "sound">) { steps = { ...steps, ...s }; if (!open) { open = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); } },
     skip: () => live.skip(),
     film: () => film({ spot, where, now: () => t }),
     stamp, dispose() { cancelAnimationFrame(raf); removeEventListener("resize", fit); live.dispose(); },

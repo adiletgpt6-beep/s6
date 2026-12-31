@@ -14,7 +14,7 @@ export const light = {
   sun: { value: new T.Vector3(0, 1, 0) }, beam: { value: new T.Vector3() }, seen: { value: 1 },
   top: { value: new T.Vector3() }, low: { value: new T.Vector3() }, soil: { value: new T.Vector3() },
   v0: { value: new T.Vector3() }, v1: { value: new T.Vector3() }, v2: { value: new T.Vector3() }, v3: { value: new T.Vector3() },
-  up: { value: new T.Vector3(0, 1, 0) }, lamp: { value: new T.Vector3() }, night: { value: 0 }, gain: { value: 1 }, time: { value: 0 }, flash: { value: new T.Vector3() }, space: { value: 0 }, moon: { value: new T.Vector3(0, 1, 0) },
+  up: { value: new T.Vector3(0, 1, 0) }, lamp: { value: new T.Vector3() }, night: { value: 0 }, gain: { value: 1 }, time: { value: 0 }, flash: { value: new T.Vector3() }, space: { value: 0 }, /** Рассвет над планетой в финале. */ dawn: { value: 0 }, moon: { value: new T.Vector3(0, 1, 0) },
 };
 const vec = (a: number[], k = 1) => new T.Vector3(a[0] * k, a[1] * k, a[2] * k), keys = MOODS.map((m) => ({ ...m, mid: (m.from + m.to) / 2, beam: vec(m.sun[3], m.sun[2] / Math.PI), t: vec(m.sky[0], m.sky[3]), l: vec(m.sky[1], m.sky[3]), g: vec(m.sky[2], m.sky[3]), v: m.view.map(raw) }));
 const a = new T.Vector3(), b = new T.Vector3();
@@ -40,7 +40,7 @@ export const wrap = (s: number) => ((s % ROUND) + ROUND) % ROUND;
 
 /** GLSL: небо по направлению, живой свет и «плёнка» — та же кривая, что в bl.tone(). */
 export const GLSL = `
-uniform vec3 sun,beam,top,low,soil,v0,v1,v2,v3,up,lamp,flash;uniform float night,gain,time,seen,space;
+uniform vec3 sun,beam,top,low,soil,v0,v1,v2,v3,up,lamp,flash;uniform float night,gain,time,seen,space,dawn;
 vec3 film(vec3 x){
  x=max(x,0.)*gain;float y=dot(x,vec3(.25,.65,.1));x=max(y+(x-y)*1.08,0.);
  x=clamp(x*(1.+x/9.)/(1.+.62*x),0.,1.);

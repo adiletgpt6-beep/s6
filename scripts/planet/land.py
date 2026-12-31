@@ -37,6 +37,11 @@ def win(s, a, b, soft=6.0):
     return smooth(h + soft / 2, h - soft / 2, np.abs(s))
 
 
+def gap(s, a):
+    """Расстояние вдоль дороги с учётом круга."""
+    return np.mod(np.asarray(s, float) - a + C / 2, C) - C / 2
+
+
 def ring(s, x, n=2.0, o=3, seed=0.0):
     """Шум на сфере: без шва там, где дорога замыкается."""
     a, b = np.asarray(s, float) / R, np.asarray(x, float) / R

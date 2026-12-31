@@ -324,18 +324,20 @@ def cluster(seed=0, colors=("#e07b93", "#fbd9d6")):
     return p.done()
 
 
-def wisteria(seed=0, a="#9a78d6", b="#e6d6ff"):
-    """Свисающая кисть."""
+def wisteria(seed=0, a="#8d68d0", b="#efe4ff"):
+    """Свисающая кисть: плотная сердцевина и лепестки вокруг неё, к кончику темнее и мельче."""
     p, q = Plant(), np.random.default_rng(seed + 41)
-    n = 26
+    prof = [(0.0, -0.66), (0.014, -0.60), (0.026, -0.50), (0.036, -0.38), (0.050, -0.25), (0.060, -0.13), (0.062, -0.04), (0.02, 0.02)]
+    p.add(lathe(prof, 7), lambda v: two(a, b, 0.72 + v[:, 2] / 0.66) * 0.80, None, lambda v: -v[:, 2] / 0.66)
+    n = 58
     for k in range(n):
-        t = k / (n - 1)
-        r = 0.085 * (1 - t) ** 0.7 + 0.01
-        w = k * 2.4
-        at_ = np.array([r * math.cos(w), r * math.sin(w), -0.62 * t])
-        g = ball(*at_, 0.036 * (1 - 0.45 * t), seg=5, rows=4)
-        nn = g[0] - [0, 0, -0.62 * t]; nn /= np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9
-        p.add(g, two(a, b, np.full(len(g[0]), 1 - t) + q.uniform(-0.15, 0.15)), nn, t)
+        t = (k + 0.5) / n; w = k * 2.39996 + q.normal() * 0.25; z = -0.64 * t ** 0.92; r = float(np.interp(-z, [-h for _, h in prof[::-1]], [x for x, _ in prof[::-1]])) * 0.9
+        d = np.array([math.cos(w), math.sin(w), -0.18 - 0.30 * q.uniform()]); d /= np.linalg.norm(d); e = np.array([-math.sin(w), math.cos(w), 0]); u = np.cross(d, e); s = 0.040 * (1.12 - 0.62 * t) * q.uniform(0.85, 1.2); o = np.array([r * math.cos(w), r * math.sin(w), z])
+        # Мотыльковый цветок: два крылышка чашечкой и носик вниз.
+        v = np.array([o, o + d * s * 0.95 + e * s * 0.95 + u * s * 0.10, o + d * s * 1.55 + u * s * 0.55, o + d * s * 0.95 - e * s * 0.95 + u * s * 0.10, o + d * s * 1.25 - u * s * 0.75])
+        k_ = 1.02 - 0.85 * t + q.uniform(-0.12, 0.12); hue = two(a, b, np.array([k_ - 0.30, k_, k_ + 0.18, k_, k_ - 0.22]))
+        nn = v - np.array([0, 0, z]); nn = nn / (np.linalg.norm(nn, axis=1, keepdims=True) + 1e-9) * 0.8 + d * 0.4; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+        p.add((v, np.array([(0, 1, 2), (0, 2, 3), (0, 4, 1), (0, 3, 4)])), hue, nn, t)
     return p.done()
 
 
@@ -394,7 +396,7 @@ def far_cluster(seed=0, colors=("#e07b93", "#fbd9d6")):
     return p.done()
 
 
-def far_wisteria(a="#9a78d6", b="#e6d6ff"):
+def far_wisteria(a="#8d68d0", b="#efe4ff"):
     p = Plant()
     g = lathe([(0.0, -0.63), (0.030, -0.55), (0.042, -0.46), (0.050, -0.36), (0.068, -0.25), (0.078, -0.14), (0.085, -0.04), (0.04, 0.02)], 9, lambda t, h: 1 + 0.26 * np.sin(t * 4 + h * 41))
     p.add(g, lambda v: two(a, b, 1 + v[:, 2] / 0.62 + 0.25 * np.sin(v[:, 2] * 60)), None, lambda v: -v[:, 2] / 0.62)

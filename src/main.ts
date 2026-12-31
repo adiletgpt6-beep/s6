@@ -111,7 +111,7 @@ async function fly() {
   const box = $("#cover"), label = $("#seal span"), warm = setTimeout(() => { label.dataset.t = "warm"; label.textContent = t(lang, "warm"); box.classList.add("warm"); }, 900);
   const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("сцена не успела")), 16000)); late.catch(() => {}); box.classList.add("turned");
   try {
-    const d = deep ?? await Promise.race([coming!, late]); d.turn(); await Promise.race([d.load, late]); if (flat()) throw new Error("сбой сцены");
+    const d = deep ?? await Promise.race([coming!, late]); d.turn(music.sound); await Promise.race([d.load, late]); if (flat()) throw new Error("сбой сцены");
     clearTimeout(warm); box.classList.remove("warm"); box.classList.add("going"); $("#skip").addEventListener("click", d.skip, { once: true });
     level = forced ?? pick(device()); if (level === "light") level = "medium"; root.dataset.level = level; paintQuality();
     d.assemble(); speak();

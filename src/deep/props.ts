@@ -91,7 +91,7 @@ export function props(pack: Pack, o: { half: boolean }) {
 
   /** near — место машины: далёкий реквизит не рисуется. */
   function update(now: number, near: number, space: number) {
-    const t = now / 1000, show = space < 0.3, by = (s: number, r: number) => { const d = Math.abs(((s - near + 603.2) % 402.12) - 201.06); return d > 201.06 - 1e-3 ? false : d < r; };
+    const t = now / 1000, show = space < 0.56, by = (s: number, r: number) => { const d = Math.abs(((s - near + 603.2) % 402.12) - 201.06); return d > 201.06 - 1e-3 ? false : d < r; };
     fleet.visible = show && by(100, 52);
     if (fleet.visible) for (const b of [...boats, ...far]) { const drift = "c" in b ? 0 : ((t * 0.35 + b.i) % 24) - 12; stand(b.g, b.s + drift, b.x + 0.18 * Math.sin(t * 0.5 + b.i), -0.62 + 0.05 * Math.sin(t * 1.1 + b.i * 2), 0.10 * Math.sin(t * 0.23 + b.i)); b.g.rotateX(0.035 * Math.sin(t * 0.9 + b.i * 1.7)); b.hull.rotation.z = 0.05 * Math.sin(t * 0.8 + b.i * 2.3); }
     for (const b of air) { b.m.visible = show && by(b.s, 46); if (b.m.visible) { stand(b.m, b.s + 0.7 * Math.sin(t * 0.11 + b.i), b.x + 0.6 * Math.sin(t * 0.09 + b.i * 2), b.h + 0.6 * Math.sin(t * 0.21 + b.i * 1.3), b.i * 2.1 + t * 0.05); } }

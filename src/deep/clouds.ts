@@ -43,7 +43,8 @@ void main(){
  // Краски берём прямо из неба этого часа: днём белые с голубой тенью, на закате золотые, ночью сиреневые.
  float dusk=smoothstep(.55,.12,dot(sun,o)),dark=smoothstep(.2,.95,night);
  vec3 shade=mix(mix(v1,v2,.66-.34*dark),vec3(1.),mix(.42,.16,dusk)*(1.-dark)),bright=mix(mix(v3,vec3(1.),mix(.90,.42,dusk)),mix(v2,v3,.35)*1.06,dark);
- float lit=smoothstep(-.72,.50,d*.60+h*.46)*mix(.45,1.,A);
+ float side=smoothstep(-.25,.35,dot(o,sun));shade=mix(shade,mix(vec3(.34,.41,.74),mix(vec3(.24,.28,.55),vec3(.62,.66,.86),side),dawn),space);bright=mix(bright,mix(vec3(.93,.95,1.),mix(vec3(.50,.52,.80),mix(vec3(1.,.80,.66),vec3(1.,.985,.96),smoothstep(.0,.6,dot(o,sun))),side),dawn),space);
+ float lit=mix(smoothstep(-.72,.50,d*.60+h*.46),smoothstep(-.45,.75,d),space)*mix(.45,1.,A);
  vec3 c=mix(shade*mix(.90,1.,A),bright,lit);
  float rim=pow(1.-max(0.,dot(n,v)),3.);c+=bright*rim*mix(.10,.26,dusk)*smoothstep(-.4,.9,dot(-v,sun));
  // Даль и низ тают в небе.

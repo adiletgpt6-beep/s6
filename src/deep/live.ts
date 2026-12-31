@@ -3,7 +3,7 @@ import * as T from "three";
 import { GLSL, light } from "./mood";
 
 export const fog = { value: 1 };
-export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string; gold?: boolean };
+export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string; gold?: boolean; /** Золото без бегущего блика: на большом кольце он виден тонкой чертой. */ still?: boolean };
 /**
  * n — нормаль и мягкость, c — цвет, m — металл, гладкость, свечение, затенение.
  * sway — GLSL, который двигает точку p (в своей системе); copies — копии с собственным цветом и светом.
@@ -45,7 +45,7 @@ vec3 rich(vec3 r){
  float b=dot(r,up)*1.25+.30*sin(r.x*4.+r.z*2.6)+.10;
  vec3 c=mix(vec3(.20,.075,.012),vec3(.92,.50,.11),smoothstep(-.95,-.10,b));
  c=mix(c,vec3(1.75,1.18,.46),smoothstep(-.05,.42,b));c=mix(c,vec3(.80,.44,.12),smoothstep(.42,.74,b)*.85);c=mix(c,vec3(2.3,1.85,1.15),smoothstep(.80,1.15,b));
- float w=fract(time*.16)*9.-3.;c+=vec3(2.6,2.2,1.5)*exp(-pow((dot(W-cameraPosition,normalize(cross(up,vec3(.02,.1,1.))))+dot(W-cameraPosition,up)*.6-w)*2.6,2.))*.55;
+ ${o.still ? "" : `float w=fract(time*.16)*9.-3.;c+=vec3(2.6,2.2,1.5)*exp(-pow((dot(W-cameraPosition,normalize(cross(up,vec3(.02,.1,1.))))+dot(W-cameraPosition,up)*.6-w)*2.6,2.))*.55;`}
  return c*(.42*(dot(low+top,vec3(.33))*.5+dot(beam*seen,vec3(.33))*.38)+.62*night+.10);
 }` : ""}
 void main(){

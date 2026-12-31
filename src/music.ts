@@ -40,6 +40,39 @@ export function ring() {
   const out = ctx.createGain(), root = [523.3, 587.3, 659.3, 784][Math.floor(Math.random() * 4)]; out.gain.value = 0.11; out.connect(ctx.destination);
   [1, 1.25, 1.5, 2, 2.5, 3].forEach((k, i) => { const at = ctx!.currentTime + 0.02 + i * 0.07, o = ctx!.createOscillator(), g = ctx!.createGain(); o.frequency.value = root * k; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.6, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, at + 1.5); o.connect(g).connect(out); o.start(at); o.stop(at + 1.6); });
 }
+let hiss: AudioBuffer | null = null;
+function noise(at: number, length: number, tone: [number, number, number], q: number, loud: number, out: AudioNode, type: BiquadFilterType = "bandpass") {
+  if (!hiss) { hiss = ctx!.createBuffer(1, ctx!.sampleRate * 2, ctx!.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain(); s.buffer = hiss; s.loop = true; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(tone[0], at); f.frequency.linearRampToValueAtTime(tone[1], at + length * 0.45); f.frequency.linearRampToValueAtTime(tone[2], at + length);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + length * 0.4); g.gain.linearRampToValueAtTime(0, at + length);
+  s.connect(f).connect(g).connect(out); s.start(at, Math.random()); s.stop(at + length + 0.05);
+}
+function hum(at: number, length: number, from: number, to: number, loud: number, out: AudioNode, type: OscillatorType = "sine") {
+  const o = ctx!.createOscillator(), g = ctx!.createGain(); o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + length);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + Math.min(0.03, length * 0.2)); g.gain.exponentialRampToValueAtTime(0.0006, at + length);
+  o.connect(g).connect(out); o.start(at); o.stop(at + length + 0.02);
+}
+const bells = (at: number, notes: number[], step: number, loud: number, out: AudioNode) => notes.forEach((f, i) => { hum(at + i * step, 1.7, f, f * 0.999, loud, out); hum(at + i * step, 0.6, f * 2.76, f * 2.75, loud * 0.2, out); });
+export type Sound = "motor" | "wipe" | "wind" | "gold" | "stamp" | "ring";
+/** Звуки объёмной сцены собираются на месте, без файлов: мотор, щётки, ветер, звон золота, удар печати. Молчат вместе с музыкой. */
+export function sound(kind: Sound) {
+  if (!ctx || !on || document.hidden) return;
+  const t = ctx.currentTime + 0.01, out = ctx.createGain(); out.connect(ctx.destination);
+  if (kind === "motor") {
+    // Стартёр трижды проворачивает мотор, и тот заводится.
+    const low = ctx.createBiquadFilter(); low.type = "lowpass"; low.frequency.value = 340; low.connect(out);
+    for (let i = 0; i < 3; i++) hum(t + i * 0.13, 0.12, 88, 62, 0.2, low, "sawtooth");
+    const o = ctx.createOscillator(), beat = ctx.createOscillator(), depth = ctx.createGain(), g = ctx.createGain(), at = t + 0.4;
+    o.type = "sawtooth"; o.frequency.setValueAtTime(74, at); o.frequency.exponentialRampToValueAtTime(43, at + 0.7); beat.frequency.value = 21; depth.gain.value = 0.1;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.24, at + 0.08); g.gain.linearRampToValueAtTime(0.13, at + 0.8); g.gain.linearRampToValueAtTime(0, at + 3.4);
+    beat.connect(depth).connect(g.gain); o.connect(g).connect(low); o.start(at); beat.start(at); beat.stop(at + 2.8); o.stop(at + 3.5);
+  } else if (kind === "wipe") noise(t, 0.56, [700, 1700, 900], 0.9, 0.055, out);
+  else if (kind === "wind") { noise(t, 2.9, [260, 1300, 420], 0.6, 0.13, out); noise(t + 0.2, 1.4, [2400, 5200, 2600], 0.5, 0.025, out); }
+  else if (kind === "gold") bells(t, [784, 987.8, 1174.7, 1568, 1975.5], 0.055, 0.045, out);
+  else if (kind === "stamp") { hum(t, 0.16, 170, 58, 0.34, out); noise(t, 0.05, [1500, 900, 500], 0.6, 0.12, out, "lowpass"); }
+  else { hum(t, 1.6, 82, 40, 0.3, out); bells(t + 0.03, [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093], 0.075, 0.05, out); }
+}
 export const begin = () => { if (wanted) { set(true); chime(); } };
 export const toggle = () => { wanted = !on; set(!on); };
 document.addEventListener("visibilitychange", () => {

@@ -1,13 +1,16 @@
 /** Живая сцена: салон, планета, машина и камера. Страница сообщает только место в рассказе. */
 import * as T from "three";
+import type { Sound } from "../music";
 import { cabin, type Cabin } from "./cabin";
 import { car, type Car } from "./car";
 import { clouds } from "./clouds";
 import { basis } from "./globe";
 import { picture } from "./image";
+import { mist } from "./mist";
+import { fog as haze } from "./live";
 import { light, MOODS, setMood } from "./mood";
 import { unpack } from "./pack";
-import { planet, road, type Planet, type Sector } from "./planet";
+import { planet, road, type Planet } from "./planet";
 import { props, type Props, type Texts } from "./props";
 import { shadow } from "./shadow";
 import { sky } from "./sky";
@@ -18,11 +21,13 @@ import { leg, mixPose, ORDER, script, shoot, spot, type Pose } from "./story";
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v)), span = (v: number, a: number, b: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Свой салон стоит у крыльца, машина пары — впереди. */
 const HOME = 9.6, NEAR = 0.12, WIDE = 0.462;
+/** Высота, на которой камера внутри облака. */
+const SWAP = 0.56;
 /** Верхние кнопки страницы: имена начинаются под ними. */
 const ROOF = 74;
 
 export type Options = { canvas: HTMLCanvasElement; /** Полное качество: спрашиваем ещё раз, когда скорость сети уже измерена. */ high: () => boolean; base?: string; signal?: AbortSignal };
-export type Steps = { fly(fast: boolean): void; land(fast: boolean): void };
+export type Steps = { fly(fast: boolean): void; land(fast: boolean): void; sound(kind: Sound): void };
 export type Stage = Awaited<ReturnType<typeof stage>>;
 export async function stage(o: Options) {
   const base = o.base ?? "/deep/", signal = o.signal, r = new T.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance", stencil: false });
@@ -34,7 +39,7 @@ export async function stage(o: Options) {
 
   // ————— мир приходит, пока гость читает обложку —————
   let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, cosmos: Space | null = null, shade: ReturnType<typeof shadow> | null = null, air: ReturnType<typeof drift> | null = null, puffs: ReturnType<typeof clouds> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
-  const fire = sparks(high ? 1600 : 900), lamps = new Map<string, T.Points>(), busy = new Set<string>(), names = MOODS.map((m) => m.name); scene.add(sky(), fire.mesh);
+  const fire = sparks(high ? 1600 : 900), lamps = new Map<string, T.Points>(), busy = new Set<string>(), names = MOODS.map((m) => m.name); const fog = mist(); scene.add(sky(), fire.mesh, fog.mesh);
   const pause = () => new Promise<void>((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => ok())));
   async function add(name: string) {
     if (!world || busy.has(name) || world.sectors.some((s) => s.name === name)) return; busy.add(name);
@@ -73,7 +78,7 @@ export async function stage(o: Options) {
   load.catch(() => {});
 
   // ————— кадр —————
-  const lens = { l: 0, r: 0, t: 0, b: 0 }, M = new T.Matrix4(), v = new T.Vector3(), heroUp = new T.Vector3(), heroFace = new T.Vector3();
+  const lens = { l: 0, r: 0, t: 0, b: 0 }, M = new T.Matrix4(), v = new T.Vector3(), key = new T.Vector3(0, 1, 0), heroUp = new T.Vector3(), heroFace = new T.Vector3();
   const tall = (fov: number) => Math.tan((fov * Math.PI) / 360) * Math.max(1, WIDE / (size.w / size.h));
   function frustum(c: T.PerspectiveCamera, n: number, f: number, q: { l: number; r: number; t: number; b: number }) { c.near = n; c.far = f; c.projectionMatrix.makePerspective(q.l * n, q.r * n, q.t * n, q.b * n, n, f); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); }
   /** Обычный кадр рассказа. */
@@ -91,7 +96,7 @@ export async function stage(o: Options) {
   function speak(t: Texts) { texts = t; if (!things) return; things.write(t); layout(); auto?.label(t.date.join("·").replace(/[.]/g, "·").replace(/·?20(\d\d)$/, "·$1").split("·").join(" · ")); }
   function count(values: string[], units: string[]) { numbers = [values, units]; things?.count(values, units); }
 
-  type Phase = "cover" | "start" | "wipe" | "fly" | "tale"; let phase: Phase = "cover", began = 0, turn = 0, life = 0, told = 0, was = NaN, sNow = 17, speed = 0, spin = 0, spinV = 0, last = 0, shot = 0, flash = 0, rung = false, hold = false, on: Partial<Steps> = {}, skipped = false;
+  type Phase = "cover" | "start" | "wipe" | "fly" | "tale"; let phase: Phase = "cover", began = 0, turn = 0, life = 0, told = 0, was = NaN, sNow = 17, speed = 0, spin = 0, spinV = 0, last = 0, shot = 0, flash = 0, rung = false, stroke = -1, hold = false, on: Partial<Steps> = {}, skipped = false;
   const wave = (t: number) => (1 - Math.cos(t * Math.PI)) / 2, SWEEP = 640;
   const FLY = 4300, QUICK = 1100;
   /** Полёт от кресла до первого кадра: сквозь стекло, над машиной, разворот к паре. Первая точка — ровно глаза водителя, взгляд прямо по капоту. */
@@ -113,15 +118,22 @@ export async function stage(o: Options) {
     if (!world || !auto || !things) return;
     if (phase === "wipe") {
       turn = 0; life = 1; const q = (now - began) / SWEEP;
-      if (q > 0) { const n = Math.floor(q), f = q - n, s = q >= 6 ? 0 : n % 2 ? 1 - wave(f) : wave(f); cab!.wipe(s, [0.7, 0.8, 0.9, 0.96, 1, 1][Math.min(n, 5)]); if (q > 3.2) cab!.gale(1); if (q > 4.4) cab!.blow(); if (q > 4.9 || skipped) take(); }
+      if (q > 0) { const n = Math.floor(q), f = q - n, s = q >= 6 ? 0 : n % 2 ? 1 - wave(f) : wave(f); if (n !== stroke) { stroke = n; on.sound?.("wipe"); } cab!.wipe(s, [0.7, 0.8, 0.9, 0.96, 1, 1][Math.min(n, 5)]); if (q > 3.2) cab!.gale(1); if (q > 4.4) cab!.blow(); if (q > 4.9 || skipped) take(); }
     }
     if (phase === "fly" && now - began > (skipped ? QUICK : FLY)) { phase = "tale"; cab?.dispose(); cab = null; told = t; on.land?.(skipped); }
-    function take() { phase = "fly"; began = now; on.fly?.(skipped); }
+    function take() { phase = "fly"; began = now; on.fly?.(skipped); on.sound?.("wind"); }
     let p: Pose, off = 0, ahead = NaN;
     if (phase === "wipe") p = flight(0); else if (phase === "fly") { const f = clamp((now - began) / (skipped ? QUICK : FLY)), g = f * f * (3 - 2 * f); p = flight(skipped ? mix(0.5, 1, g) : mix(f, g, 0.75)); off = skipped ? 1 : 1 - span(f, 0.02, 0.34); if (skipped) off = 0; }
     else {
-      // Дорога строится по мере загрузки; далёкий прыжок показываем сразу на новом месте.
-      const far = Math.abs(t - told) > 1.6, goal = pose(t).s; if (far && reach(goal) > 0) { told = t; was = NaN; } else if (far) ahead = goal; else { const top = reach(sNow); let to = t; if (top > 0 && pose(to).s > top) { let a = told, b = to; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (pose(m).s > top) b = m; else a = m; } to = a; } told += clamp(to - told, -0.06 * dt, 0.06 * dt); }
+      // Дорога строится по мере загрузки; далёкий прыжок показываем сразу на новом месте. Пока нет планеты, ждём над дворцом.
+      const want = cosmos ? t : Math.min(t, leg("space") + 0.1), goal = pose(want).s, far = Math.abs(want - told) > 1.6;
+      if (far && reach(goal) > 0) { told = want; was = NaN; }
+      else if (far) ahead = goal;
+      else {
+        const top = reach(sNow); let to = want;
+        if (top > 0 && pose(to).s > top) { let a = told, b = to; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (pose(m).s > top) b = m; else a = m; } to = a; }
+        told += clamp(to - told, -0.06 * dt, 0.06 * dt);
+      }
       p = pose(told);
     }
     const s = p.s; if (Number.isNaN(was)) was = s; speed += ((s - was) / Math.max(sec, 0.004) - speed) * 0.12; was = s; sNow = s; if (Number.isNaN(ahead)) feed(s, now); else feed(ahead, now, true);
@@ -132,19 +144,27 @@ export async function stage(o: Options) {
     light.up.value.copy(cam.position).normalize(); if (p.space > 0.3) light.up.value.lerp(v.set(0, 1, 0).applyQuaternion(cam.quaternion), span(p.space, 0.3, 0.9)).normalize();
     if (off > 0) { const c = cab!.lens(size.w, size.h); lens.l = mix(lens.l, c.left, off); lens.r = mix(lens.r, c.right, off); lens.t = mix(lens.t, c.top, off); lens.b = mix(lens.b, c.bottom, off); }
     if (phase === "wipe" && cab) { const c = cab.lens(size.w, size.h); lens.l = c.left; lens.r = c.right; lens.t = c.top; lens.b = c.bottom; }
+    if (p.space > 0.5) { const q = span(p.space, 0.6, 1) * lens.t * 0.05; lens.t += q; lens.b += q; frustum(cam, 2, 1400, lens); }
     if (phase !== "tale") { frustum(cam, NEAR, 420, lens); }
-    setMood(clamp(s, 0, 402)); const night = light.night.value; light.space.value = p.space; light.lamp.value.set(0.5, 0.33, 0.16).multiplyScalar(night * (0.82 + 0.18 * Math.sin(s * 1.05))); flash *= Math.exp(-3.2 * sec); light.flash.value.set(1, 0.82, 0.62).multiplyScalar(flash);
+    setMood(clamp(s, 0, 402)); const night = light.night.value; light.space.value = p.space; light.dawn.value = span(told, leg("space") + 0.62, leg("space") + 1.04); light.lamp.value.set(0.5, 0.33, 0.16).multiplyScalar(night * (0.82 + 0.18 * Math.sin(s * 1.05))); flash *= Math.exp(-3.2 * sec); light.flash.value.set(1, 0.82, 0.62).multiplyScalar(flash);
+    // В космосе светит луна, и всегда слева сверху от зрителя.
+    if (p.space > SWAP) { key.set(-0.62, 0.58, 0.62).normalize().applyQuaternion(cam.quaternion); const L = light, q = light.dawn.value; L.sun.value.copy(key); L.beam.value.set(1.25, 1.3, 1.5).lerp(v.set(3.1, 2.6, 1.9), q); L.top.value.set(0.42, 0.5, 0.95).lerp(v.set(0.5, 0.62, 0.95), q); L.low.value.set(0.26, 0.3, 0.6).lerp(v.set(0.42, 0.42, 0.55), q); L.soil.value.set(0.1, 0.11, 0.2).lerp(v.set(0.2, 0.18, 0.2), q); }
     // Машина.
-    const x = road.x(s), nose = road.turn(s); basis(s, x, nose, M); auto.group.quaternion.setFromRotationMatrix(M); spot(s, 0, 0, auto.group.position); auto.group.rotateX(road.slope(s)); auto.update(s, clamp((road.turn(s + 2.2) - nose) * 1.5, -0.5, 0.5), clamp(Math.abs(speed) / 7), now); auto.beam.value = night; auto.group.visible = p.space < 0.75; auto.group.updateMatrixWorld(true);
+    const x = road.x(s), nose = road.turn(s); basis(s, x, nose, M); auto.group.quaternion.setFromRotationMatrix(M); spot(s, 0, 0, auto.group.position); auto.group.rotateX(road.slope(s)); auto.update(s, clamp((road.turn(s + 2.2) - nose) * 1.5, -0.5, 0.5), clamp(Math.abs(speed) / 7), now); auto.beam.value = night; auto.group.visible = p.space < SWAP; auto.group.updateMatrixWorld(true);
     if (Math.abs(speed) > 1.5 && night > 0.35 && Math.random() < 0.5) { spot(s - 2.2, (Math.random() - 0.5) * 1.6, 0.15 + Math.random() * 0.3, v); fire.add({ x: v.x, y: v.y, z: v.z, life: 0.8 + Math.random() * 0.8, s: 0.035, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: (Math.random() - 0.5) * 0.6, drag: 1.2, r: 1.2, g: 0.8, b: 0.4 }); }
     puffs?.update(p.space); things.update(now, s, p.space); if (told < 1 || phase !== "tale") gild(phase === "tale" ? 1 : phase === "fly" ? clamp((now - began) / (skipped ? QUICK : FLY)) : 0); { const g = things.names, q = g.userData.q as T.Quaternion | undefined; if (q) { g.quaternion.copy(q); g.rotateY(0.05 * Math.sin(time * 0.6)); g.rotateX(0.025 * Math.sin(time * 0.8 + 1)); } }
     if (air) { M.lookAt(cam.position, v.set(0, 0, 0), heroUp); basis(s, 0, 0, M); M.setPosition(cam.position); air.u.frame.value.copy(M); air.u.shift.value.set(p.eye[0], p.eye[1], -(s + p.eye[2])); air.u.many.value = (1 - 0.72 * night) * (1 - span(p.space, 0.05, 0.2)); air.mesh.visible = air.u.many.value > 0.02; }
-    world.group.visible = p.space < 0.97; world.sow(cam, high ? 1 : 0.7, p.eye[1] > 12 ? 60 : 27); world.group.traverse((q) => { if (q.name === "water") q.visible = p.space < 0.8; });
-    if (cosmos) { const near = new Set(p.space > 0.85 ? [] : world.sectors.filter((q: Sector) => q.group.visible).map((q) => q.name)); if (p.space > 0.85) world.group.visible = false; cosmos.show(s > 330 ? Math.max(0.01, p.space) : 0, near); const on = span(told, leg("space") + 0.5, leg("space") + 0.95); v.copy(cam.position).normalize(); cosmos.wear(on, v, new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), now); if (on > 0.96 && !rung) { rung = true; flash = 1.2; celebrate(); } if (on < 0.7) rung = false; if (on > 0.98 && Math.random() < 0.012 * dt) celebrate(0.5); }
+    // Внутри облака подробная дорога сменяется планетой целиком.
+    fog.set(span(p.space, 0.2, 0.44) * (1 - span(p.space, 0.6, 0.8)), clamp((p.space - 0.2) / 0.6), size.w / size.h);
+    const whole = p.space > SWAP && !!cosmos; world.group.visible = !whole; haze.value = whole ? 0 : 1; if (!whole) world.sow(cam, high ? 1 : 0.7, p.eye[1] > 12 ? 60 : 27);
+    if (cosmos) {
+      cosmos.show(whole ? p.space : 0, key); const worn = span(told, leg("space") + 0.5, leg("space") + 0.95); v.copy(cam.position).normalize(); cosmos.wear(worn, v, new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), now);
+      if (worn > 0.96 && !rung) { rung = true; flash = 1.2; celebrate(); on.sound?.("ring"); } if (worn < 0.7) rung = false; if (worn > 0.98 && Math.random() < 0.012 * dt) celebrate(0.5);
+    }
     // Салют над дворцом.
     if (s > 368 && p.space < 0.45 && now > shot) { shot = now + 900 + Math.random() * 1100; const kind = Math.random() < 0.28 ? "heart" : Math.random() < 0.4 ? "ring" : "ball"; spot(398 + Math.random() * 14, (Math.random() - 0.5) * 15, 15 + Math.random() * 9, v); burst(fire, v.x, v.y, v.z, 3.4 + Math.random() * 1.8, kind, high ? 120 : 70, new T.Vector3().subVectors(cam.position, v).normalize(), light.up.value); flash = Math.max(flash, 0.32); }
     fire.update(sec, now);
-    const scale = (size.h * size.dpr) / (2 * lens.t); (fire.mesh.material as T.ShaderMaterial).uniforms.scale.value = scale; for (const h of lamps.values()) { (h.material as T.ShaderMaterial).uniforms.scale.value = scale; h.visible = night > 0.03 && p.space < 0.85; } if (cosmos) (cosmos.fires.material as T.ShaderMaterial).uniforms.scale.value = scale; things.scale(scale);
+    const scale = (size.h * size.dpr) / (2 * lens.t); (fire.mesh.material as T.ShaderMaterial).uniforms.scale.value = scale; for (const h of lamps.values()) { (h.material as T.ShaderMaterial).uniforms.scale.value = scale; h.visible = night > 0.03 && !whole; } if (cosmos) (cosmos.fires.material as T.ShaderMaterial).uniforms.scale.value = scale; things.scale(scale);
     shade!.cast(r, (1 - night) * 0.9);
     r.setRenderTarget(null); r.clear(); r.render(scene, cam); if (cab) drawCabin(now, dt, phase === "wipe", p);
     guard(now);
@@ -156,7 +176,7 @@ export async function stage(o: Options) {
     g.children.forEach((c, i) => {
       const m = c as T.Mesh, base = (m.userData.k ??= m.scale.x) as number, k = clamp((f - [0.70, 0.765, 0.80][i]) / 0.17), q = k - 1, e = k <= 0 ? 0.001 : 1 + 2.1 * q * q * q + 1.1 * q * q;
       m.scale.setScalar(base * Math.max(0.001, e)); m.rotation.y = (1 - k) * (1 - k) * -2.4; m.visible = k > 0;
-      if (k > 0.3 && lit === i && f < 1) { lit++; m.updateWorldMatrix(true, false); const n = high ? 46 : 26, b = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!); for (let j = 0; j < n; j++) { v.set(mix(b.min.x, b.max.x, Math.random()), mix(b.min.y, b.max.y, Math.random()), 0.1).applyMatrix4(m.matrixWorld); const d = new T.Vector3().randomDirection().multiplyScalar(0.5 + Math.random() * 1.5); fire.add({ x: v.x, y: v.y, z: v.z, vx: d.x, vy: d.y, vz: d.z, drag: 1.6, life: 0.7 + Math.random() * 1.2, s: 0.035 + Math.random() * 0.05, r: 1.5, g: 1.05, b: 0.5, twinkle: 0.8 }); } }
+      if (k > 0.3 && lit === i && f < 1) { lit++; on.sound?.("gold"); m.updateWorldMatrix(true, false); const n = high ? 46 : 26, b = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox!); for (let j = 0; j < n; j++) { v.set(mix(b.min.x, b.max.x, Math.random()), mix(b.min.y, b.max.y, Math.random()), 0.1).applyMatrix4(m.matrixWorld); const d = new T.Vector3().randomDirection().multiplyScalar(0.5 + Math.random() * 1.5); fire.add({ x: v.x, y: v.y, z: v.z, vx: d.x, vy: d.y, vz: d.z, drag: 1.6, life: 0.7 + Math.random() * 1.2, s: 0.035 + Math.random() * 0.05, r: 1.5, g: 1.05, b: 0.5, twinkle: 0.8 }); } }
     });
   }
   function celebrate(k = 1) { if (!cosmos) return; cosmos.stone.getWorldPosition(v); const n = Math.round((high ? 260 : 140) * k); for (let i = 0; i < n; i++) { const d = new T.Vector3().randomDirection(), q = 14 + Math.random() * 34, w = Math.random(); fire.add({ x: v.x + d.x * 9, y: v.y + d.y * 9, z: v.z + d.z * 9, vx: d.x * q, vy: d.y * q, vz: d.z * q, drag: 0.7, life: 1.2 + Math.random() * 1.8, s: 1.1 + Math.random() * 1.6, r: 1.4, g: 1 + w * 0.3, b: 0.55 + w * 0.8, twinkle: 0.7 }); } }
@@ -186,7 +206,7 @@ export async function stage(o: Options) {
     get phase() { return phase; }, get ready() { return !!things; }, get info() { return { ...r.info.render, dpr: size.dpr, s: sNow, told, sectors: world?.sectors.map((q) => q.name) }; },
     keyhole: () => (cab ? cab.keyhole(size.w, size.h) : null),
     /** Ключ повернули: мотор, щётки, ветер, полёт. fly — камера пошла сквозь стекло, land — первый кадр рассказа. */
-    play(steps: Partial<Steps>) { on = steps; phase = "start"; began = last || performance.now(); },
+    play(steps: Partial<Steps>) { on = steps; phase = "start"; began = last || performance.now(); on.sound?.("motor"); },
     skip() { skipped = true; },
     /** Сразу в рассказ, без вступления (для проверок и возвращения). */
     jump(t: number) { phase = "tale"; cab?.dispose(); cab = null; told = t; was = NaN; },

@@ -9,7 +9,7 @@ export function halos(list: number[][], tone = [1, 0.62, 0.28]) {
   g.setAttribute("position", new T.BufferAttribute(p, 3)); g.setAttribute("k", new T.BufferAttribute(k, 2));
   const m = new T.ShaderMaterial({
     uniforms: { ...light, scale: { value: 800 }, tone: { value: new T.Vector3().fromArray(tone) }, power: { value: 1 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    vertexShader: "attribute vec2 k;uniform float scale,time;varying float S;void main(){vec4 p=modelViewMatrix*vec4(position,1.);S=.86+.14*sin(time*(2.+k.y*3.)+k.y*40.);float d=-p.z;S*=smoothstep(.6,2.6,d);gl_PointSize=min(240.,scale*k.x*.62/max(.5,d));p.xyz*=1.-.25/max(1.,d);gl_Position=projectionMatrix*p;}",
+    vertexShader: "attribute vec2 k;uniform float scale,time,dawn;uniform vec3 sun;varying float S;void main(){vec4 p=modelViewMatrix*vec4(position,1.);S=.86+.14*sin(time*(2.+k.y*3.)+k.y*40.);S*=1.-.86*dawn*smoothstep(-.12,.35,dot(normalize((modelMatrix*vec4(position,1.)).xyz),sun));float d=-p.z;S*=smoothstep(.6,2.6,d);gl_PointSize=min(240.,scale*k.x*.62/max(.5,d));p.xyz*=1.-.25/max(1.,d);gl_Position=projectionMatrix*p;}",
     fragmentShader: "varying float S;uniform vec3 tone;uniform float night,power;void main(){float d=length(gl_PointCoord-.5)*2.;float a=pow(max(0.,1.-d),2.4)*.42+exp(-d*d*42.)*.35;gl_FragColor=vec4(tone*a*S*power*night,1.);}",
   });
   const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 8; return o;

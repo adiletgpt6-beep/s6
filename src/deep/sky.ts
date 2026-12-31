@@ -13,6 +13,7 @@ void main(){
  vec3 c=dome(h);
  vec3 deep=mix(vec3(.035,.045,.15),vec3(.10,.07,.25),smoothstep(-.6,.5,dot(d,vec3(.3,.5,.8))));
  c=mix(c,deep,space);
+ if(dawn>.01){vec3 q=mat3(viewMatrix)*d;vec2 e=q.xy/max(.05,-q.z)-vec2(-.40,.62);float g=length(e*vec2(1.,.82));c+=dawn*(vec3(1.,.56,.34)*exp(-g*3.1)*.62+vec3(.42,.20,.42)*exp(-g*1.35)*.34);}
  float s=max(0.,dot(d,sun));
  vec3 b=beam/max(.001,max(beam.r,max(beam.g,beam.b)));
  c+=(b*(pow(s,900.)*.9+pow(s,60.)*.16+pow(s,7.)*.13))*(1.-night)*(1.-space);
