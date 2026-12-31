@@ -91,6 +91,11 @@ const LEGS = [["hero", 0], ["letter", 0.5], ["date", 0.5], ["count", 0.5], ["pla
   // Среднее качество и ручной выбор.
   jobs.push(async () => { const p = await page("lang=ru&mode=manual&quality=medium"); await enter(p); await go(p, "kz", 0.55, 3000); ok(await has(p, "deep") && (await p.getAttribute("html", "data-level")) === "medium" && !(await look(p, "kz")).length && !p.errors.length, "среднее качество: сцена работает " + (p.errors[0] || "")); await p.context().close(); });
   jobs.push(async () => { const p = await page("lang=ru&mode=manual"); await live(p); await p.click("#quality-now"); await p.waitForTimeout(400); ok((await p.$$("#quality button")).length >= 3 && await p.isVisible("#quality [data-level=light]"), "ручной режим: выбор качества"); await Promise.all([p.waitForNavigation({ timeout: 15000 }), p.click("#quality [data-level=light]")]); ok(await has(p, "flat"), "лёгкий режим по кнопке открывает рисованную версию"); await p.context().close(); });
+  // Что увидит гость в мессенджере вместо голой ссылки.
+  jobs.push(async () => {
+    const p = await page("lang=ru"), q = await p.evaluate(async () => { const m = (k) => document.querySelector(`meta[property="${k}"]`)?.content ?? "", r = await fetch(new URL(m("og:image")).pathname), blob = await r.blob(), im = await createImageBitmap(blob); return { title: m("og:title"), text: m("og:description"), type: blob.type, kb: Math.round(blob.size / 1024), w: im.width, h: im.height }; });
+    ok(q.title.includes("&") && /\d\d:\d\d/.test(q.text) && q.type === "image/jpeg" && q.kb < 300 && q.w === 1200 && q.h === 630, `превью ссылки: ${q.title}, картинка ${q.w}×${q.h}, ${q.kb} КБ`); await p.context().close();
+  });
 
   const n = +(process.env.JOBS || 2), only = process.env.ONLY ? process.env.ONLY.split("/").map(Number) : [1, 1], list = jobs.filter((_, i) => i % only[1] === only[0] - 1);
   await Promise.all(Array.from({ length: n }, async () => { while (list.length) { try { await list.shift()(); } catch (e) { ok(false, e.message.split("\n")[0]); } } }));
