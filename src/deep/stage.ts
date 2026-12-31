@@ -19,6 +19,7 @@ import { shadow } from "./shadow";
 import { sky } from "./sky";
 import { space, type Space } from "./space";
 import { burst, drift, halos, petal, sparks } from "./sparks";
+import { gables } from "./gables";
 import { wonders, type Wonders } from "./wonders";
 import { leg, LEGS, script, shoot, spot, type Key, type Pose } from "./story";
 
@@ -51,9 +52,11 @@ export async function stage(o: Options) {
   high = o.high(); if (!high) size.max = 1.5;
   /** Плёнка — только в полном качестве; если телефон не успевает, сторож снимает её первой. */
   const cine = high ? cinema() : null, where = new T.Vector2(); let filmy = !!cine;
+  /** Включён ли киноцвет — видно в data-fx у холста. */
+  const dress = (on: boolean) => { filmy = on; if (!on) cine?.free(); canvas.dataset.fx = on ? "film" : "plain"; }; dress(filmy);
 
   // ————— мир приходит, пока гость читает обложку —————
-  let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, magic: Wonders | null = null, cosmos: Space | null = null, air: ReturnType<typeof drift> | null = null, puffs: ReturnType<typeof clouds> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
+  let world: Planet | null = null, auto: Car | null = null, things: Props | null = null, magic: Wonders | null = null, ends: ReturnType<typeof gables> | null = null, cosmos: Space | null = null, air: ReturnType<typeof drift> | null = null, puffs: ReturnType<typeof clouds> | null = null, texts = null as Texts | null, numbers = null as [string[], string[]] | null;
   const fire = sparks(high ? 1600 : 900), lamps = new Map<string, T.Points>(), busy = new Set<string>(), names = MOODS.map((m) => m.name); const fog = mist(), sunburst = flare(); let range: ReturnType<typeof peaks> | null = null; scene.add(sky(), fire.mesh, fog.mesh, sunburst.mesh);
   const pause = () => new Promise<void>((ok) => (document.hidden ? setTimeout(ok, 16) : requestAnimationFrame(() => ok())));
   async function add(name: string) {
@@ -93,8 +96,8 @@ export async function stage(o: Options) {
     world = await planet({ base, half: !high, plenty: high ? 1 : 0.5, signal });
     const [carPack, pp, cp] = await Promise.all([unpack(base + "car.bin", signal), unpack(base + "props.bin", signal), unpack(base + "clouds.bin", signal), add("start"), add("meadow")]);
     if (!has("start") || !has("meadow")) throw new Error("дорога не загрузилась");
-    auto = car(carPack); things = props(pp, { half: !high }); magic = wonders({ high }); shade = shadow(auto.group, high ? 256 : 128); air = drift(petal(), high ? 190 : 100);
-    puffs = clouds(cp); range = peaks(high); scene.add(range.mesh, world.group, auto.group, things.group, magic.group, puffs.group, air.mesh); if (texts) speak(texts); if (numbers) things.count(...numbers);
+    auto = car(carPack); things = props(pp, { half: !high }); magic = wonders({ high }); ends = gables(); shade = shadow(auto.group, high ? 256 : 128); air = drift(petal(), high ? 190 : 100);
+    puffs = clouds(cp); range = peaks(high); scene.add(range.mesh, world.group, auto.group, things.group, magic.group, ends.group, puffs.group, air.mesh); if (texts) speak(texts); if (numbers) things.count(...numbers);
     light.up.value.set(0, 1, 0); setMood(17); resize(); await r.compileAsync(scene, cam).catch(() => {});
     // Первый кадр мира рисуем заранее в крошечную картинку: всё уходит в видеопамять ещё до взмаха щёток.
     const t = new T.WebGLRenderTarget(16, 32); place(pose(0), 17); world.sow(cam, 1, 27); r.setRenderTarget(t); r.clear(); r.render(scene, cam); cine?.render(r, scene, cam, 16, 32, { sun: where.set(0.5, 0.5), shine: 1, power: 1, night: 0 }, t); cine?.free(); r.setRenderTarget(null); t.dispose();
@@ -107,12 +110,13 @@ export async function stage(o: Options) {
   /** Пробные кадры в полный размер, пока гость читает открытку: телефон, который не успевает, сразу получает картину полегче, и посадка не дёргается. */
   async function probe() {
     if (rest || o.sure?.()) return; const dot = new Uint8Array(4), free = () => phase !== "cover" || lost || document.hidden;
-    const time = async () => {
+    const time = async (n = 4) => {
       const w = Math.round(size.w * size.dpr), h = Math.round(size.h * size.dpr), t = new T.WebGLRenderTarget(w, h, { generateMipmaps: false }); let best = 1e9;
-      for (let i = 0; i < 4; i++) { await pause(); if (free()) { best = 0; break; } place(pose(0), 17); world!.sow(cam, 1, 27); const a = performance.now(); if (cine && filmy) cine.render(r, scene, cam, w, h, { sun: where.set(0.5, 0.5), shine: 1, power: 1, night: 0 }, t); else { r.setRenderTarget(t); r.clear(); r.render(scene, cam); } r.readRenderTargetPixels(t, 0, 0, 1, 1, dot); if (i) best = Math.min(best, performance.now() - a); }
+      for (let i = 0; i < n; i++) { await pause(); if (free()) { best = 0; break; } place(pose(0), 17); world!.sow(cam, 1, 27); const a = performance.now(); if (cine && filmy) cine.render(r, scene, cam, w, h, { sun: where.set(0.5, 0.5), shine: 1, power: 1, night: 0 }, t); else { r.setRenderTarget(t); r.clear(); r.render(scene, cam); } r.readRenderTargetPixels(t, 0, 0, 1, 1, dot); if (i) best = Math.min(best, performance.now() - a); }
       r.setRenderTarget(null); t.dispose(); return best;
     };
-    if (cine && await time() > 15) { filmy = false; cine.free(); }
+    // Видеочип просыпается не сразу: на границе меряем ещё раз, подольше.
+    if (cine) { let ms = await time(); if (ms > 15 && ms < 28) ms = await time(10); if (ms > 15) dress(false); }
     if (!filmy) for (let i = 0; i < 2 && await time() > 17; i++) { if (free()) return; size.max = Math.max(high ? 1.25 : 1, size.dpr * 0.8); resize(); }
   }
 
@@ -188,7 +192,7 @@ export async function stage(o: Options) {
     // Машина.
     const x = road.x(s), nose = road.turn(s); basis(s, x, nose, M); auto.group.quaternion.setFromRotationMatrix(M); spot(s, 0, 0, auto.group.position); auto.group.rotateX(road.slope(s)); auto.update(s, clamp((road.turn(s + 2.2) - nose) * 1.5, -0.5, 0.5), clamp(Math.abs(speed) / 7), now); auto.beam.value = night; auto.group.visible = p.space < SWAP; auto.group.updateMatrixWorld(true);
     if (Math.abs(speed) > 1.5 && night > 0.35 && Math.random() < 0.5) { spot(s - 2.2, (Math.random() - 0.5) * 1.6, 0.15 + Math.random() * 0.3, v); fire.add({ x: v.x, y: v.y, z: v.z, life: 0.8 + Math.random() * 0.8, s: 0.035, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, vz: (Math.random() - 0.5) * 0.6, drag: 1.2, r: 1.2, g: 0.8, b: 0.4 }); }
-    range?.update(s, cam.position, p.space); puffs?.update(p.space); things.update(now, s, p.space); magic?.update(now, s, p.space, fire); if (magic?.pass(phase === "tale" ? told : 0, now)) on.sound?.("pop"); if (clock < WROTE) gild(clock); if (things.date.visible) mark(phase === "tale" ? told : 0); spring.wave.value = phase === "fly" ? Math.max(0, clock - 90) * 0.021 : 1e5; spring.heart.value.copy(auto.group.position); { const g = things.names, q = g.userData.q as T.Quaternion | undefined; if (q) { g.quaternion.copy(q); g.rotateY(0.05 * Math.sin(time * 0.6)); g.rotateX(0.025 * Math.sin(time * 0.8 + 1)); } }
+    range?.update(s, cam.position, p.space); puffs?.update(p.space); things.update(now, s, p.space); magic?.update(now, s, p.space, fire); ends?.update((q) => p.space < 0.56 && q - s > -6 && q - s < 60 && has(names[index(q)])); if (magic?.pass(phase === "tale" ? told : 0, now)) on.sound?.("pop"); if (clock < WROTE) gild(clock); if (things.date.visible) mark(phase === "tale" ? told : 0); spring.wave.value = phase === "fly" ? Math.max(0, clock - 90) * 0.021 : 1e5; spring.heart.value.copy(auto.group.position); { const g = things.names, q = g.userData.q as T.Quaternion | undefined; if (q) { g.quaternion.copy(q); g.rotateY(0.05 * Math.sin(time * 0.6)); g.rotateX(0.025 * Math.sin(time * 0.8 + 1)); } }
     if (air) { M.lookAt(cam.position, v.set(0, 0, 0), heroUp); basis(s, 0, 0, M); M.setPosition(cam.position); air.u.frame.value.copy(M); air.u.shift.value.set(p.eye[0], p.eye[1], -(s + p.eye[2])); air.u.many.value = (1 - 0.72 * night) * (1 - span(p.space, 0.05, 0.2)); air.mesh.visible = air.u.many.value > 0.02; }
     // Внутри облака подробная дорога сменяется планетой целиком.
     fog.set(span(p.space, 0.2, 0.44) * (1 - span(p.space, 0.6, 0.8)), clamp((p.space - 0.2) / 0.6), size.w / size.h);
@@ -235,7 +239,7 @@ export async function stage(o: Options) {
     if (trial) { if (trial < 0) { trial = -trial; return; } if (fps < trial * 1.12) { undo?.(); hold = true; } trial = 0; return; }
     slow = fps < 43 ? slow + 1 : 0; const low = high ? 1.1 : 0.9; if (slow < 3 || (!filmy && size.dpr <= low)) return; slow = 0; trial = -fps;
     // Сначала снимаем плёнку, затем понемногу убавляем чёткость.
-    if (filmy) { filmy = false; cine!.free(); undo = () => { filmy = true; }; return; }
+    if (filmy) { dress(false); undo = () => dress(true); return; }
     const was = size.dpr; size.max = Math.max(low, was * 0.75); undo = () => { size.max = was; resize(); }; resize();
   }
 

@@ -41,6 +41,7 @@ void main(){
  q=mod(q,box)-box*.5;
  float edge=smoothstep(.5,.42,max(max(abs(q.x),abs(q.y)),abs(q.z))/box);
  mat3 r=rot(a.xyz-.5+vec3(.01),T*(1.2+2.*b.w)+a.w*50.);
+ edge*=min(1.,length(q)*.6); // рядом с объективом лепесток не вырастает в пятно
  vec3 p=r*position*b.z*edge*step(a.w,many);N=mat3(frame)*(r*((n.xyz*255.-128.)/127.));
  gl_Position=projectionMatrix*viewMatrix*frame*vec4(q+p,1.);}`,
     fragmentShader: `varying vec2 U;varying vec3 N;varying vec4 B;uniform vec3 top,low,beam,sun,lamp;uniform float night;void main(){vec3 c=mix(vec3(1.,.95,.92),mix(vec3(.95,.52,.62),vec3(1.,.80,.80),B.x),smoothstep(0.,.6,U.y)*(.4+.6*B.y));vec3 l=mix(low,top,.4)*.75+beam*(.18+.30*abs(dot(normalize(N),sun)))+lamp*.9;l=l/(1.+l*.35);gl_FragColor=vec4(pow(clamp(c*c*l,0.,1.),vec3(1./2.2)),1.);}`,

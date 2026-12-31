@@ -27,7 +27,7 @@ export function reel(o: { /** Какой файл брать, решаем по�
         const step = (now: number) => {
           raf = requestAnimationFrame(step); const t = v.currentTime; if (now - tick > 600) moved = now; tick = now; // вкладку прятали: продолжаем с того же места
           if (t !== last || document.hidden) { last = t; moved = now; } if (v.paused && !v.ended && seen && !document.hidden) v.play().catch(() => done(true));
-          if (!v.requestVideoFrameCallback && t > 0.02) show();
+          if (t > ("requestVideoFrameCallback" in v ? 0.2 : 0.02)) show(); // часть браузеров молчит о кадрах прозрачного видео
           while (seen && next < cues.length && t >= cues[next][0]) cues[next++][1]();
           if (v.ended || t >= END) done(true); else if (now - moved > STALL) done(seen);
         };

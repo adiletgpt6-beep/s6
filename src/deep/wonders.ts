@@ -83,7 +83,10 @@ void main(){
  float T=max(0.,age-b.w*mix(.16,1.9,rain)),e=(1.-exp(-2.1*T))/2.1,w=.70+.60*b.z;
  vec3 p=from+v*e-vec3(0.,w*(T-e),0.)+vec3(sin(T*2.3+a.w*30.),0.,cos(T*1.9+b.y*30.))*.24*smoothstep(0.,1.3,T);
  float life=step(.0001,T)*smoothstep(5.6,4.4,T)*smoothstep(-.02,.14,p.y);mat3 r=rot(a.xyz-.5+vec3(.01),T*(2.4+4.*b.z)+a.w*50.);
- N=mat3(frame)*(r*((n.xyz*255.-128.)/127.));gl_Position=projectionMatrix*viewMatrix*frame*vec4(p+r*position*(.095+.085*b.y)*(1.+.25*rain)*life,1.);}`,
+ N=mat3(frame)*(r*((n.xyz*255.-128.)/127.));
+ // У самого объектива бумажка не вырастает в пятно.
+ life*=min(1.,distance((frame*vec4(p,1.)).xyz,cameraPosition)*.3);
+ gl_Position=projectionMatrix*viewMatrix*frame*vec4(p+r*position*(.095+.085*b.y)*(1.+.25*rain)*life,1.);}`,
     fragmentShader: `varying vec2 U;varying vec3 N,C;${GLSL}void main(){float d=abs(dot(normalize(N),sun));vec3 c=C*mix(1.10,.88,U.y);gl_FragColor=vec4(film(c*(low*.75+top*.4+beam*(.16+.42*d)+lamp*1.3+vec3(.05)*night)),1.);}`,
   }), BITS); paperMesh.frustumCulled = false; paperMesh.visible = false; { const id = new T.Matrix4(); for (let i = 0; i < BITS; i++) paperMesh.setMatrixAt(i, id); } group.add(paperMesh);
   type Shot = { at: number; s: number; rain: number; tint: string[] }; const pose = script(), shots: Shot[] = [{ at: leg("hero") + 0.24, s: 22.6, rain: 1, tint: ["#ffd3dc", "#f59ab4", "#fff3ee", "#cba8f0"] }];

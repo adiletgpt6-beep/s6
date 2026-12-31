@@ -29,6 +29,11 @@ describe("рассказ", () => {
     let was = pose(0); const step = 0.01;
     for (let t = step; t <= end; t += step) { const p = pose(t); expect(p.s, `место ${t.toFixed(2)}`).toBeGreaterThanOrEqual(was.s - 1e-9); if (p.space < 0.05) { expect(Math.hypot(...p.eye.map((v, i) => v - was.eye[i])), `камера ${t.toFixed(2)}`).toBeLessThan(0.9); expect(p.eye[1], `высота ${t.toFixed(2)}`).toBeGreaterThan(1.2); } was = p; }
   });
+  it("камера проходит под воротами и мимо фонарей, а не сквозь столбы", () => {
+    // Отметка вдоль дороги и радиус столба; все стоят в 2,95 м от оси (scripts/planet: s_start.py, s_kg.py).
+    const posts = [[24, 0.36], [13.4, 0.12], [17.6, 0.12], [21.6, 0.12], [132.4, 0.25]];
+    for (let t = 0; t < leg("ru"); t += 0.004) { const p = pose(t), s = p.s + p.eye[2]; for (const [y, r] of posts) expect(Math.hypot(s - y, Math.abs(p.eye[0]) - 2.95), `столб ${y}, место ${t.toFixed(2)}`).toBeGreaterThan(r + 0.4); }
+  });
   it("каждая страна встречает гостя на своём участке", () => { for (const name of ["kg", "ru", "kz", "uz", "tr", "en"] as const) { const m = MOODS.find((q) => q.name === name)!, s = pose(leg(name) + 0.55).s; expect(s, name).toBeGreaterThan(m.from); expect(s, name).toBeLessThan(m.to); } expect(pose(leg("dress") + 0.5).s).toBeGreaterThan(from("atelier")); expect(pose(leg("place") + 0.5).s).toBeGreaterThan(from("palace")); });
   it("пока гость читает, машина почти стоит", () => { for (const name of ["date", "count", "dress", "place", "uz", "en"] as const) expect(pose(leg(name) + 0.7).s - pose(leg(name) + 0.4).s, name).toBeLessThan(9); });
   it("в финале видна вся планета", () => { const p = pose(leg("finale") + 0.5); expect(p.space).toBe(1); expect(p.eye[1]).toBeGreaterThan(300); });

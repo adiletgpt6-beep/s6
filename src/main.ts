@@ -26,6 +26,9 @@ let lang: Lang = "ky", chosen = false, custom: Record<string, unknown> = {}, ord
 const root = document.documentElement, flat = () => root.classList.contains("flat"), HAND = /[өүңқғұһәіӘІӨҮҢҚҒҰҺ]/, two = (n: number) => String(n).padStart(2, "0");
 let deep: Deep | null = null, coming: Promise<Deep> | null = null, halt: AbortController | null = null, intro: Reel | null = null;
 const pause = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+/** Звук сцены и лёгкий отклик телефона вместе с ним: печать, хлопушка, кольцо. */
+const BUZZ: Partial<Record<music.Sound, number[]>> = { stamp: [16], pop: [8, 40, 10], ring: [18, 50, 40], dawn: [10, 60, 14, 60, 22] };
+const hear = (kind: music.Sound) => { music.sound(kind); const b = BUZZ[kind]; if (b && !document.hidden) navigator.vibrate?.(b); };
 
 {
   const q = params.get("lang"), saved = store("s6-lang");
@@ -118,18 +121,18 @@ async function fly() {
   const box = $("#cover"), film = intro!, label = $("#seal span"), warm = setTimeout(() => { label.dataset.t = "warm"; label.textContent = t(lang, "warm"); box.classList.add("warm"); }, 900);
   const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("сцена не успела")), 20000)); late.catch(() => {});
   let fast = false; $("#skip").addEventListener("click", () => { fast = true; film.skip(); deep?.skip(); });
-  const cue = (name: string) => () => box.classList.add(name), hear = (kind: music.Sound) => () => music.sound(kind);
+  const cue = (name: string) => () => box.classList.add(name), say = (kind: music.Sound) => () => hear(kind);
   box.classList.add("turned"); film.bless(); if (!film.ready) await Promise.race([film.come.catch(() => {}), pause(3000)]);
   if (film.ready && !fast) {
     // Открытку снимает щётка; звуки идут по времени самого фильма.
-    clearTimeout(warm); box.classList.remove("warm"); box.classList.add("going"); deep?.turn(music.sound);
-    await film.play([[0.02, hear("motor")], [0.56, hear("wipe")], [0.80, cue("swept")], [1.55, hear("wind")], [1.62, hear("wipe")], [2.38, hear("wings")], [4.0, hear("dawn")]], () => { box.classList.add("rolling"); deep?.roll(); });
+    clearTimeout(warm); box.classList.remove("warm"); box.classList.add("going"); deep?.turn(hear);
+    await film.play([[0.02, say("motor")], [0.56, say("wipe")], [0.80, cue("swept")], [1.55, say("wind")], [1.62, say("wipe")], [2.38, say("wings")], [4.0, say("dawn")]], () => { box.classList.add("rolling"); deep?.roll(); });
   }
   box.classList.add("going", "lit"); film.el.remove();
   try {
     const d = deep ?? await Promise.race([coming!, late]); await Promise.race([d.load, late]); if (flat()) throw new Error("сбой сцены");
     clearTimeout(warm); box.classList.remove("warm"); level = forced ?? pick(device()); if (level === "light") level = "medium"; root.dataset.level = level; paintQuality();
-    d.turn(music.sound); d.assemble(); speak(); start();
+    d.turn(hear); d.assemble(); speak(); start();
     d.arrive({ fly: () => { box.classList.add("through"); film.dispose(); }, land: () => { reveal(); box.remove(); d.film(); air.mount(); air.setup(level); } }, fast);
     return true;
   } catch (e) {

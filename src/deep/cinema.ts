@@ -28,7 +28,7 @@ void main(){
   const plain = { depthBuffer: false, generateMipmaps: false }; let main: T.WebGLRenderTarget | null = null, steps: T.WebGLRenderTarget[] = [], beam: T.WebGLRenderTarget | null = null, W = 0, H = 0;
   const free = () => { main?.dispose(); beam?.dispose(); steps.forEach((s) => s.dispose()); main = beam = null; steps = []; W = 0; };
   function size(w: number, h: number) {
-    if (w === W && h === H) return; free(); W = w; H = h; main = new T.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, generateMipmaps: false });
+    if (w === W && h === H) return; free(); W = w; H = h; main = new T.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, resolveDepthBuffer: false, generateMipmaps: false });
     for (const k of [4, 8, 16, 32]) steps.push(new T.WebGLRenderTarget(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k)), plain)); beam = new T.WebGLRenderTarget(steps[1].width, steps[1].height, plain);
   }
   function draw(r: T.WebGLRenderer, m: T.ShaderMaterial, from: T.WebGLRenderTarget, to: T.WebGLRenderTarget | null) { m.uniforms.map.value = from.texture; m.uniforms.px.value.set(1 / from.width, 1 / from.height); quad.material = m; r.setRenderTarget(to); r.render(scene, cam); }

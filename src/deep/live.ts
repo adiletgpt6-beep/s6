@@ -5,7 +5,7 @@ import { GLSL, light } from "./mood";
 export const fog = { value: 1 };
 /** Волна цветения: всё, что ближе wave метров к heart, уже выросло. После вступления волна далеко впереди. */
 export const spring = { wave: { value: 1e5 }, heart: { value: new T.Vector3() } };
-export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string; gold?: boolean; /** Золото без бегущего блика: на большом кольце он виден тонкой чертой. */ still?: boolean };
+export type LiveOptions = { sway?: string; copies?: boolean; both?: boolean; keep?: boolean; clear?: boolean; uniforms?: Record<string, T.IUniform>; tint?: boolean; extra?: string; end?: string; gold?: boolean; /** Дымка вдали, как у домов. */ far?: boolean; /** Золото без бегущего блика: на большом кольце он виден тонкой чертой. */ still?: boolean };
 /**
  * n — нормаль и мягкость, c — цвет, m — металл, гладкость, свечение, затенение.
  * sway — GLSL, который двигает точку p (в своей системе); copies — копии с собственным цветом и светом.
@@ -25,7 +25,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*w;
 }`,
     fragmentShader: `
-varying vec3 N,V,C,W;varying vec4 M;varying float S${o.tint ? ",G" : ""};${o.copies ? "varying vec4 L;uniform float fog;" : ""}${o.extra ?? ""}
+varying vec3 N,V,C,W;varying vec4 M;varying float S${o.tint ? ",G" : ""};${o.copies ? "varying vec4 L;" : ""}${o.copies || o.far ? "uniform float fog;" : ""}${o.extra ?? ""}
 ${GLSL}
 vec3 around(vec3 r,float blur){
  float h=dot(r,up);
@@ -70,7 +70,7 @@ void main(){
  c+=base*M.b*(.8+2.2*night)+flash*base*(.4+.6*max(0.,h));
  ${o.end ?? ""}
  c=film(c);
- ${o.copies ? "{vec3 q=W-cameraPosition;float d=length(q);c=mix(c,dome(dot(q/d,up)+.06),(1.-exp(-max(0.,d-9.)*.0125))*.72*fog);}" : ""}
+ ${o.copies || o.far ? "{vec3 q=W-cameraPosition;float d=length(q);c=mix(c,dome(dot(q/d,up)+.06),(1.-exp(-max(0.,d-9.)*.0125))*.72*fog);}" : ""}
  gl_FragColor=vec4(c,1.);
 }`,
   });
